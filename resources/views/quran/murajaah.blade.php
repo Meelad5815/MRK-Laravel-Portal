@@ -3,6 +3,7 @@
 @section('title', 'Hifz-e-Quran Online Muraja’ah | MRK Digital')
 @section('description', 'Quran recitation practice using browser-based online speech recognition and word-by-word comparison.')
 @section('html_lang', 'ur')
+@section('html_dir', 'rtl')
 
 @section('content')
 <section class="section">
@@ -89,5 +90,5 @@
   .mrk-word-missing { background:#ffedd5; color:#9a3412; text-decoration:underline; }
   .mrk-word-extra { background:#fef3c7; color:#92400e; }
 </style>
-<script src="{{ asset('js/quran-murajaah-offline.js') }}" defer></script>
+<script src="{{ asset('js/quran-murajaah.js') }}" defer></script>
 @endsection
