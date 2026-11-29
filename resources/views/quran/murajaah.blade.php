@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Hifz-e-Quran Offline Muraja’ah | MRK Digital')
-@section('description', 'Free, on-device Quran recitation practice and word-by-word review.')
+@section('title', 'Hifz-e-Quran Online Muraja’ah | MRK Digital')
+@section('description', 'Quran recitation practice using browser-based online speech recognition and word-by-word comparison.')
 @section('html_lang', 'ur')
 
 @section('content')
@@ -9,8 +9,8 @@
   <div class="container" style="max-width:1000px">
     <div style="text-align:center;margin-bottom:2rem">
       <p class="eyebrow">MRK Quran Learning</p>
-      <h1>حفظِ قرآن — آف لائن دہرائی</h1>
-      <p class="muted">مفت قرآن ریکگنیشن ماڈل آپ کے فون پر چلتا ہے۔ مائیک کی آواز کسی سرور کو نہیں بھیجی جاتی۔</p>
+      <h1>حفظِ قرآن — آن لائن دہرائی</h1>
+      <p class="muted">براؤزر کی Online Speech Recognition کے ذریعے تلاوت کے الفاظ پہچان کر منتخب آیات سے موازنہ کیا جاتا ہے۔</p>
     </div>
 
     <div class="card" style="padding:1.25rem;margin-bottom:1rem">
@@ -40,18 +40,18 @@
     </div>
 
     <div class="card" style="padding:1.25rem;margin-bottom:1rem">
-      <h2 style="margin-top:0">2۔ مفت آف لائن ماڈل تیار کریں</h2>
-      <p class="muted">پہلی مرتبہ ماڈل اور WebAssembly انجن ڈاؤن لوڈ ہوگا (تقریباً 50 MB یا اس سے زیادہ، اصل حجم مختلف ہو سکتا ہے)۔ فائلیں براؤزر کی کیش میں محفوظ ہوں گی؛ اس کے بعد آف لائن استعمال ممکن ہوگا۔</p>
-      <button id="loadModel" class="btn btn-primary" type="button">آف لائن ماڈل لوڈ کریں</button>
-      <p id="modelStatus" class="muted" role="status" aria-live="polite" style="margin:.75rem 0 0">ماڈل ابھی لوڈ نہیں ہوا۔</p>
-    </div>
-
-    <div class="card" style="padding:1.25rem;margin-bottom:1rem">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap">
-        <h2 style="margin:0">3۔ اپنی تلاوت چیک کریں</h2>
+        <h2 style="margin:0">2۔ اپنی تلاوت چیک کریں</h2>
         <span id="micState" class="badge">مائیک بند ہے</span>
       </div>
-      <p class="muted">ماڈل تیار ہونے کے بعد مائیک شروع کریں۔ مختصر وقفے پر سسٹم تلاوت کو پہچان کر منتخب آیات سے ملائے گا۔</p>
+      <p class="muted">زبان منتخب کریں، مائیک کی اجازت دیں اور تلاوت شروع کریں۔ شناخت براؤزر کی آن لائن سروس کے ذریعے ہوگی۔</p>
+      <label for="recognitionLanguage" style="display:block;margin:.75rem 0">آواز کی شناخت کی زبان
+        <select id="recognitionLanguage" class="form-control" style="display:block;width:100%;max-width:320px;padding:.7rem;margin-top:.35rem">
+          <option value="ar-SA" selected>العربية — عربی (Saudi Arabia)</option>
+          <option value="ur-PK">اردو (Pakistan)</option>
+          <option value="en-US">English (United States)</option>
+        </select>
+      </label>
       <div style="display:flex;gap:.75rem;flex-wrap:wrap">
         <button id="startMic" class="btn btn-primary" type="button" disabled>🎙️ تلاوت شروع کریں</button>
         <button id="testMic" class="btn btn-secondary" type="button">مائیک کی اجازت چیک کریں</button>
@@ -59,12 +59,12 @@
       </div>
       <div style="margin-top:1rem;padding:1rem;background:var(--surface,#f5f7fa);border-radius:12px">
         <strong>آپ کی پہچانی گئی تلاوت:</strong>
-        <p id="liveTranscript" dir="rtl" lang="ar" style="font-size:1.25rem;min-height:2rem">—</p>
+        <p id="liveTranscript" dir="auto" style="font-size:1.25rem;min-height:2rem">—</p>
       </div>
       <div id="feedback" role="status" aria-live="assertive" style="margin-top:1rem;padding:1rem;border-radius:12px;background:#eef6ff;color:#123b66">
-        پہلے سورت اور آیات منتخب کریں، پھر آف لائن ماڈل لوڈ کریں۔
+        پہلے سورت اور آیات منتخب کریں، پھر زبان منتخب کرکے مائیک شروع کریں۔
       </div>
-      <div id="wordFeedback" dir="rtl" lang="ar" style="margin-top:1rem;padding:1rem;border:1px solid var(--border,#ddd);border-radius:12px;line-height:2.2">
+      <div id="wordFeedback" dir="auto" style="margin-top:1rem;padding:1rem;border:1px solid var(--border,#ddd);border-radius:12px;line-height:2.2">
         تلاوت کے بعد لفظی موازنہ یہاں دکھایا جائے گا۔
       </div>
     </div>
@@ -75,8 +75,8 @@
       <ul>
         <li>یہ معاون ٹول ہے؛ مستند قاری، استاد یا مصحف کا متبادل نہیں۔ ہر نتیجہ قرآنِ مجید سے ضرور چیک کریں۔</li>
         <li>یہ فیچر الفاظ کی شناخت اور موازنہ کرتا ہے؛ تجوید، مخارج، وقف و ابتدا یا قراءت کی صحت کی مکمل تصدیق نہیں کرتا۔</li>
-        <li>مائیک کی آواز فون کے براؤزر میں مقامی طور پر پروسیس ہوتی ہے؛ MRK سرور پر ریکارڈ یا اپ لوڈ نہیں ہوتی۔</li>
-        <li>پہلی مرتبہ ماڈل ڈاؤن لوڈ کرنے کے لیے انٹرنیٹ درکار ہے۔ قرآن متن بھی پہلی مرتبہ انٹرنیٹ سے آتا ہے اور براؤزر میں محفوظ کیا جاتا ہے۔</li>
+        <li>Speech Recognition براؤزر اور اس کے فراہم کنندہ کی آن لائن سروس کے ذریعے ہوتی ہے۔ آواز سروس فراہم کنندہ کو بھیجی یا پراسیس کی جا سکتی ہے؛ اسے مکمل آف لائن یا مکمل طور پر مقامی پراسیسنگ نہ سمجھیں۔</li>
+        <li>اس فیچر کے لیے انٹرنیٹ، HTTPS اور مائیکروفون کی اجازت درکار ہے۔ دستیابی اور ڈیٹا ہینڈلنگ براؤزر/سروس فراہم کنندہ کی پالیسی کے تابع ہے۔</li>
       </ul>
     </div>
   </div>
@@ -89,5 +89,5 @@
   .mrk-word-missing { background:#ffedd5; color:#9a3412; text-decoration:underline; }
   .mrk-word-extra { background:#fef3c7; color:#92400e; }
 </style>
-<script src="{{ asset('js/quran-murajaah-offline.js') }}" defer></script>
+<script src="{{ asset('js/quran-murajaah.js') }}" defer></script>
 @endsection
