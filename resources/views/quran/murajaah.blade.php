@@ -89,5 +89,5 @@
   .mrk-word-missing { background:#ffedd5; color:#9a3412; text-decoration:underline; }
   .mrk-word-extra { background:#fef3c7; color:#92400e; }
 </style>
-<script src="{{ asset('js/quran-murajaah.js') }}" defer></script>
+<script src="{{ asset('js/quran-murajaah-offline.js') }}" defer></script>
 @endsection
