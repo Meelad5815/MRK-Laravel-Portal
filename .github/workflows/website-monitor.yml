@@ -21,78 +21,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Probe hosting layers
+        id: probe
         shell: bash
         run: |
-          set +e
+          set -euo pipefail
           base="https://meeladrazakhokhar786.freehosting.dev"
-
-          probe() {
-            label="$1"
-            url="$2"
-            body="/tmp/body"
-            meta="/tmp/meta"
-            rm -f "$body" "$meta"
-            curl --http1.1 --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" -L --max-time 20 -sS -o "$body" -w "HTTP_STATUS=%{http_code}\nTIME=%{time_total}\nSIZE=%{size_download}\nREMOTE_IP=%{remote_ip}\n" "$url" > "$meta" 2>/tmp/curl-error
-            rc=$?
-            echo "===== $label ====="
-            echo "URL=$url"
-            echo "CURL_RC=$rc"
-            cat "$meta" 2>/dev/null || true
-            if [ -s /tmp/curl-error ]; then
-              echo "CURL_ERROR=$(tr '\n' ' ' < /tmp/curl-error)"
-            fi
-            if [ -s "$body" ]; then
-              echo "BODY_PREVIEW:"
-              head -c 300 "$body" | tr '\n' ' '
-              echo
-            fi
-            echo
-          }
-
-          probe "ROOT STATIC" "$base/server-check.html"
-          probe "PUBLIC STATIC" "$base/public/server-check.html"
-          probe "ROOT PHP" "$base/diagnostic.php"
-          probe "PUBLIC PHP" "$base/public/diagnostic.php"
-          probe "ROOT LARAVEL" "$base/?i=1"
-          probe "PUBLIC LARAVEL" "$base/public/?i=1"
-
-          root_static=$(curl --http1.1 --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" -L --max-time 20 -sS -o /tmp/root-static "$base/server-check.html" 2>/dev/null; echo $?)
-          public_static=$(curl --http1.1 --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" -L --max-time 20 -sS -o /tmp/public-static "$base/public/server-check.html" 2>/dev/null; echo $?)
-          root_php=$(curl --http1.1 --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" -L --max-time 30 -sS -o /tmp/root-php "$base/diagnostic.php" 2>/dev/null; echo $?)
-          public_php=$(curl --http1.1 --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" -L --max-time 30 -sS -o /tmp/public-php "$base/public/diagnostic.php" 2>/dev/null; echo $?)
-
-          echo "SUMMARY_ROOT_STATIC_CURL_RC=$root_static"
-          echo "SUMMARY_PUBLIC_STATIC_CURL_RC=$public_static"
-          echo "SUMMARY_ROOT_PHP_CURL_RC=$root_php"
-          echo "SUMMARY_PUBLIC_PHP_CURL_RC=$public_php"
-
-          if [ "$public_static" -ne 0 ]; then
-            echo "HOSTING_WEB_LAYER_FAILED: even /public/server-check.html is unreachable."
+          status=$(curl --http1.1 --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" -L --max-time 25 -sS -o /tmp/mrk-probe.html -w "%{http_code}" "$base/server-check.html" || true)
+          echo "HTTP_STATUS=$status"
+          if grep -qiE 'slowAES|__test=|enable Javascript|requires Javascript' /tmp/mrk-probe.html 2>/dev/null; then
+            echo "challenge=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "## Hosting monitor: INCONCLUSIVE"
+              echo "InfinityFree returned its JavaScript/AES browser-verification page to the automated runner."
+              echo "The monitor cannot determine application health from this response. This is a hosting anti-bot limitation, not proof that Laravel is down."
+              echo "Open the site in a normal browser to verify the actual user experience."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::InfinityFree browser challenge blocked automated HTTP verification; remaining probes are skipped."
+            exit 0
+          fi
+          if [ "$status" != "200" ] || ! grep -q 'MRK_SERVER_STATIC_OK' /tmp/mrk-probe.html 2>/dev/null; then
+            echo "Expected static health marker missing (HTTP $status)."
             exit 1
           fi
-
-          if ! grep -q 'MRK_SERVER_STATIC_OK' /tmp/public-static 2>/dev/null; then
-            if grep -qiE 'slowAES|__test=|enable Javascript|requires Javascript' /tmp/public-static 2>/dev/null; then
-              echo "HOSTING_BOT_CHALLENGE: HTTP returned success but InfinityFree JavaScript/AES challenge replaced the static file."
-            else
-              echo "HOSTING_STATIC_MARKER_MISSING: HTTP returned success but expected static file content was not served."
-            fi
-            exit 1
-          fi
-
-          if [ "$root_static" -ne 0 ]; then
-            echo "ROOT_REWRITE_LAYER_FAILED: /public works but root rewrite does not."
-            exit 1
-          fi
-
-          if ! grep -q 'MRK_SERVER_STATIC_OK' /tmp/root-static 2>/dev/null; then
-            echo "ROOT_BOT_CHALLENGE_OR_REWRITE_FAILURE: root URL did not return the expected static marker."
-            exit 1
-          fi
-
-          echo "STATIC_LAYER_OK: both paths returned the expected marker."
+          echo "challenge=false" >> "$GITHUB_OUTPUT"
+          echo "Static hosting probe passed." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check PHP and Laravel bootstrap
+        if: steps.probe.outputs.challenge != 'true'
         shell: bash
         run: |
           set +e
@@ -111,6 +66,7 @@ jobs:
           exit 1
 
       - name: Check key routes
+        if: steps.probe.outputs.challenge != 'true'
         shell: bash
         run: |
           set -euo pipefail

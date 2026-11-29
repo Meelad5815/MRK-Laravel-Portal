@@ -20,13 +20,14 @@ jobs:
 
       - name: Validate Quran client JavaScript
         run: |
-          node --check public/js/quran-murajaah-offline.js
-          grep -q "SpeechRecognition" public/js/quran-murajaah-offline.js
-          grep -q "webkitSpeechRecognition" public/js/quran-murajaah-offline.js
+          node --check public/js/quran-murajaah.js
+          grep -q "SpeechRecognition" public/js/quran-murajaah.js
+          grep -q "webkitSpeechRecognition" public/js/quran-murajaah.js
           grep -q "recognitionLanguage" resources/views/quran/murajaah.blade.php
           grep -q "ur-PK" resources/views/quran/murajaah.blade.php
           grep -q "en-US" resources/views/quran/murajaah.blade.php
-          if grep -qiE "OfflineRecognizer|zipformerCtc|loadModel" public/js/quran-murajaah-offline.js resources/views/quran/murajaah.blade.php; then
+          grep -q "languageSelect.value !==" public/js/quran-murajaah.js
+          if grep -qiE "OfflineRecognizer|zipformerCtc|loadModel" public/js/quran-murajaah.js resources/views/quran/murajaah.blade.php; then
             echo "Offline model references must not remain in the online feature."
             exit 1
           fi

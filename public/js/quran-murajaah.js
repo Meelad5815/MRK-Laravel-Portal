@@ -219,8 +219,14 @@
   }
 
   function compareRecitation(transcript) {
+    if (!expectedWords.length) return;
+    if (languageSelect && languageSelect.value !== 'ar-SA') {
+      $('wordFeedback').textContent = 'اردو/انگریزی Transcript دکھایا جا رہا ہے؛ منتخب قرآن کا متن عربی ہے، اس لیے ان زبانوں کا عربی الفاظ سے خودکار موازنہ نہیں ہوگا۔ لفظی موازنے کے لیے عربی (ar-SA) منتخب کریں۔';
+      status('اردو/انگریزی شناخت فعال ہے؛ عربی لفظی موازنہ صرف ar-SA میں دستیاب ہے۔', 'info');
+      return;
+    }
     const spoken = wordsOf(transcript);
-    if (!spoken.length || !expectedWords.length) return;
+    if (!spoken.length) return;
     const alignment = findBestAlignment(spoken);
     if (!alignment) return;
     showAlignment(alignment);
@@ -325,7 +331,7 @@
       return;
     }
     if (!selectedVerses.length) {
-      status('پہلے س��رت اور آیات منتخب کریں۔', 'warning');
+      status('پہلے سورت اور آیات منتخب کریں۔', 'warning');
       return;
     }
     if (!window.isSecureContext) {
