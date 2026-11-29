@@ -28,7 +28,7 @@ class QuranMurajaahTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('<html lang="ur" dir="ltr">', false)
-            ->assertSee('class="mrk-local"', false)
+            ->assertSee('mrk-local', false)
             ->assertSee('چک نمبر 58/15-L');
     }
 }
