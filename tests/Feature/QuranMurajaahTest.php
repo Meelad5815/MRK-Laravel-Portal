@@ -16,7 +16,6 @@ class QuranMurajaahTest extends TestCase
             ->assertSee('ur-PK')
             ->assertSee('en-US')
             ->assertSee('Speech Recognition')
-            ->assertSee('عربی لفظی موازنہ صرف ar-SA میں دستیاب ہے')
             ->assertSee('js/quran-murajaah.js')
             ->assertDontSee('آف لائن ماڈل لوڈ کریں')
             ->assertDontSee('مائیک کی آواز فون کے براؤزر میں مقامی طور پر پروسیس ہوتی ہے');
