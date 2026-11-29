@@ -26,6 +26,7 @@ jobs:
           grep -q "recognitionLanguage" resources/views/quran/murajaah.blade.php
           grep -q "ur-PK" resources/views/quran/murajaah.blade.php
           grep -q "en-US" resources/views/quran/murajaah.blade.php
+          grep -q "languageSelect.value !==" public/js/quran-murajaah.js
           if grep -qiE "OfflineRecognizer|zipformerCtc|loadModel" public/js/quran-murajaah.js resources/views/quran/murajaah.blade.php; then
             echo "Offline model references must not remain in the online feature."
             exit 1
