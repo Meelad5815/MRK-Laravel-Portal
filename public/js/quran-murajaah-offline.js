@@ -7,6 +7,7 @@
   const fromAyah = $('fromAyah');
   const toAyah = $('toAyah');
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const languageSelect = $('recognitionLanguage');
 
   let allVerses = [];
   let selectedVerses = [];
@@ -237,7 +238,7 @@
   function setupRecognition() {
     if (!SpeechRecognition) return null;
     const engine = new SpeechRecognition();
-    engine.lang = 'ar-SA';
+    engine.lang = languageSelect ? languageSelect.value : 'ar-SA';
     engine.continuous = true;
     engine.interimResults = true;
     engine.maxAlternatives = 1;
@@ -336,7 +337,8 @@
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
       });
       stream.getTracks().forEach((track) => track.stop());
-      recognition = recognition || setupRecognition();
+      recognition = setupRecognition();
+      if (!recognition) throw new Error('SpeechRecognitionUnavailable');
       processedFinalTranscript = '';
       recognition.start();
     } catch (error) {
@@ -369,6 +371,20 @@
   $('testMic').addEventListener('click', testMicrophone);
   $('startMic').addEventListener('click', startMicrophone);
   $('stopMic').addEventListener('click', stopMicrophone);
+
+  if (languageSelect) {
+    languageSelect.addEventListener('change', () => {
+      const wasListening = listening;
+      if (recognition) {
+        listening = false;
+        try { recognition.stop(); } catch (_) {}
+        recognition = null;
+      }
+      setMicState('زبان منتخب: ' + languageSelect.options[languageSelect.selectedIndex].text);
+      if (wasListening) status('زبان تبدیل ہو گئی ہے۔ نئی زبان میں تلاوت دوبارہ شروع کریں۔', 'info');
+      updateMicButton();
+    });
+  }
 
   $('startMic').disabled = true;
   $('stopMic').disabled = true;

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="@yield('html_lang', 'en')">
+<html lang="@yield('html_lang', 'en')" dir="@yield('html_dir', 'ltr')">
 <head>
 @php
     try {
@@ -31,6 +31,11 @@
 @vite(['resources/css/app.css','resources/js/app.js'])
 <script type="application/ld+json">{!! json_encode(['@context'=>'https://schema.org','@type'=>'ProfessionalService','name'=>'MRK Digital','description'=>'Professional websites, web applications, automation and digital services.','url'=>url('/')], JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) !!}</script>
 <script type="application/ld+json">{!! json_encode(['@context'=>'https://schema.org','@type'=>'WebSite','name'=>'MRK Digital','url'=>url('/')], JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) !!}</script>
+<style>
+@media(min-width:801px){.site-header .nav{align-items:center;gap:18px}.site-header .primary-navigation{display:flex;align-items:center;justify-content:flex-end;gap:clamp(7px,1vw,14px);flex-wrap:wrap;min-width:0}.site-header .primary-navigation>a{font-size:.84rem;white-space:nowrap}.site-header .brand{flex:0 0 auto;font-size:1.15rem}.site-header .brand img{width:48px!important;height:48px!important}}
+.site-header .primary-navigation a:focus-visible,.site-header .menu-toggle:focus-visible{outline:3px solid #f4b942;outline-offset:3px;border-radius:6px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
 </head>
 <body>
 <header class="site-header"><div class="container nav">

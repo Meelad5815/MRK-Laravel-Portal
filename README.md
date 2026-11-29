@@ -69,3 +69,10 @@ Never commit `.env`, database credentials, FTP credentials, API tokens, OAuth se
 ## CI
 
 GitHub Actions runs Composer installation, Laravel migrations, the frontend build, and the automated test suite on pushes and pull requests targeting `main`.
+
+
+## Quran recitation speech recognition
+
+The Quran Murajaah page uses the browser Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) when available. It offers Arabic (`ar-SA`), Urdu (`ur-PK`) and English (`en-US`) recognition language choices. This is browser/provider-managed online recognition, not an offline or guaranteed on-device model. Audio may be transmitted to and processed by the browser's speech service provider; do not promise that audio remains on the device or is never sent to a server. HTTPS, microphone permission, an internet connection, and a compatible browser are required. Availability and audio handling depend on the browser and its provider.
+
+The transcript comparison is an assistive aid only. It does not verify tajweed, makharij, waqf/ibtida, or the correctness of a recitation. Always verify with a qualified teacher and the Mushaf.
