@@ -2,7 +2,7 @@
 @section('title','MRK Digital | میاں چنوں کی آن لائن و ڈیجیٹل سروسز')
 @section('description','چک نمبر 58/15-L، میاں چنوں میں NADRA/PakID رہنمائی، آن لائن فارم، CV، گرافک ڈیزائن، ویب سائٹس، سافٹ ویئر اور PLC/Arduino آٹومیشن کی خدمات۔')
 @section('html_lang','ur')
-@section('html_dir','rtl')
+@section('html_dir','ltr')
 @section('content')
 <main>
 <style>
