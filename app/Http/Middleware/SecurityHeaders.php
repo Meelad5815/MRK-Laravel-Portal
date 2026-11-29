@@ -1,9 +1,9 @@
 <?php
 
-namespace App\\Http\\Middleware;
+namespace App\Http\Middleware;
 
 use Closure;
-use Illuminate\\Http\\Request;
+use Illuminate\Http\Request;
 
 class SecurityHeaders
 {
@@ -15,8 +15,7 @@ class SecurityHeaders
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
 
-        // Allow the first-party Quran recitation page to request microphone access.
-        // The previous microphone=() policy explicitly denied getUserMedia() site-wide.
+        // Permit microphone access only to pages served by this origin.
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
 
         if ($request->isSecure()) {
