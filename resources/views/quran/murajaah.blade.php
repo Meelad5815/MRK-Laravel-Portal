@@ -3,10 +3,10 @@
 @section('title', 'Hifz-e-Quran Online Muraja’ah | MRK Digital')
 @section('description', 'Quran recitation practice using browser-based online speech recognition and word-by-word comparison.')
 @section('html_lang', 'ur')
-@section('html_dir', 'rtl')
+@section('html_dir', 'ltr')
 
 @section('content')
-<section class="section">
+<section class="section quran-page">
   <div class="container" style="max-width:1000px">
     <div style="text-align:center;margin-bottom:2rem">
       <p class="eyebrow">MRK Quran Learning</p>
@@ -14,7 +14,7 @@
       <p class="muted">براؤزر کی Online Speech Recognition کے ذریعے تلاوت کے الفاظ پہچان کر منتخب آیات سے موازنہ کیا جاتا ہے۔</p>
     </div>
 
-    <div class="card" style="padding:1.25rem;margin-bottom:1rem">
+    <div class="card" dir="rtl" style="padding:1.25rem;margin-bottom:1rem">
       <h2 style="margin-top:0">1۔ سورت اور آیات منتخب کریں</h2>
       <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1rem">
         <label>سورت منتخب کریں
@@ -70,7 +70,7 @@
       </div>
     </div>
 
-    <div class="card" style="padding:1.25rem">
+    <div class="card" dir="rtl" style="padding:1.25rem">
       <h2 style="margin-top:0">رنگوں کی وضاحت</h2>
       <p><span class="mrk-word mrk-word-correct">درست لفظ</span> <span class="mrk-word mrk-word-wrong">ممکنہ غلط لفظ</span> <span class="mrk-word mrk-word-missing">چھوٹا ہوا لفظ</span> <span class="mrk-word mrk-word-extra">اضافی لفظ</span></p>
       <ul>
