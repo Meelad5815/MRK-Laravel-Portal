@@ -1,2 +1,11 @@
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /dashboard
+Disallow: /login
+Disallow: /register
+Disallow: /reset-password
+Disallow: /vu-study
+Disallow: /cloud
+Disallow: /fitness
+
+Sitemap: https://meeladrazakhokhar786.freehosting.dev/sitemap.xml
