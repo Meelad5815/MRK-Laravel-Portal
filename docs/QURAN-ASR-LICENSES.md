@@ -1,9 +1,9 @@
-# MRK Quran Murajaah – third-party notices
+# MRK Quran Murajaah – speech recognition notes
 
-The offline speech-recognition runtime is built from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), licensed under Apache-2.0.
+The Quran Murajaah page uses the browser Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) when supported. It does not bundle sherpa-onnx, a downloaded ONNX model, a local WebAssembly recognizer, or an offline audio-recognition cache.
 
-The Quran recitation recognition model and its code are from [Abdou/quran-asr-small](https://huggingface.co/Abdou/quran-asr-small), licensed under MIT. The published int8 ONNX model is downloaded during the deployment build; it is not committed to this repository.
+The browser/provider-managed recognition service may transmit audio to and process it through the browser's speech service provider. Do not describe this feature as offline, on-device, or guaranteed not to send audio to a server. Users need a compatible browser, internet access, HTTPS, and microphone permission. Recognition availability and audio handling depend on the browser and provider.
 
-The VAD asset is the Silero VAD model distributed by the sherpa-onnx project. Its original license and attribution are retained by that project.
+Arabic (`ar-SA`), Urdu (`ur-PK`), and English (`en-US`) are available as transcription languages. Automatic word comparison against Quranic Arabic text is only enabled for Arabic recognition; Urdu and English are transcript-only because their scripts/languages cannot be compared directly with the selected Arabic verse text.
 
-No paid API or hosted inference service is used. Audio recognition is performed locally in the visitor's browser using WebAssembly. The model and runtime are downloaded on first use and cached by the browser service worker. First-time download requires an internet connection and sufficient device storage.
+Transcript matching is an assistive aid only. It does not verify tajweed, makharij, waqf/ibtida, or recitation correctness. Verify every result with a qualified teacher and the Mushaf.
