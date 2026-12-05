@@ -21,20 +21,20 @@ class CrmSheetsFeedController extends Controller
         abort_unless($provided !== '' && hash_equals($expected, $provided), 401);
 
         $leads = DB::table('leads')->orderBy('id')->get([
-            'id', 'name', 'email', 'phone', 'project_type', 'message', 'status',
+            'id', 'name', 'email', 'phone', 'project_type', 'status',
             'customer_id', 'created_at', 'updated_at',
         ]);
 
         $customers = DB::table('customers')->orderBy('id')->get([
             'id', 'name', 'email', 'phone', 'company', 'source', 'status',
-            'priority', 'notes', 'last_contacted_at', 'next_follow_up_at',
+            'priority', 'last_contacted_at', 'next_follow_up_at',
             'created_at', 'updated_at',
         ]);
 
         $orders = DB::table('work_orders')->orderBy('id')->get([
             'id', 'reference', 'customer_id', 'customer_name', 'customer_phone',
-            'service_name', 'description', 'status', 'government_fee', 'service_fee',
-            'total_amount', 'paid_amount', 'due_date', 'notes', 'created_at', 'updated_at',
+            'service_name', 'status', 'government_fee', 'service_fee',
+            'total_amount', 'paid_amount', 'due_date', 'created_at', 'updated_at',
         ]);
 
         $transactions = DB::table('cash_transactions')->orderBy('id')->get([
