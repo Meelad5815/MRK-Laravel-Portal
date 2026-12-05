@@ -53,16 +53,16 @@ function syncMrkCrmSheets_() {
 
   const ss = SpreadsheetApp.openById(spreadsheetId);
   writeMrkCrmTab_(ss, 'CRM Leads', payload.leads, [
-    'id','name','email','phone','project_type','message','status','customer_id','created_at','updated_at'
+    'id','name','email','phone','project_type','status','customer_id','created_at','updated_at'
   ]);
   writeMrkCrmTab_(ss, 'CRM Customers', payload.customers, [
-    'id','name','email','phone','company','source','status','priority','notes',
+    'id','name','email','phone','company','source','status','priority',
     'last_contacted_at','next_follow_up_at','created_at','updated_at'
   ]);
   writeMrkCrmTab_(ss, 'CRM Work Orders', payload.work_orders, [
     'id','reference','customer_id','customer_name','customer_phone','service_name',
-    'description','status','government_fee','service_fee','total_amount','paid_amount',
-    'due_date','notes','created_at','updated_at'
+    'status','government_fee','service_fee','total_amount','paid_amount',
+    'due_date','created_at','updated_at'
   ]);
   writeMrkCrmTab_(ss, 'CRM Cashbook', payload.cash_transactions, [
     'id','type','category','description','amount','transaction_date',
