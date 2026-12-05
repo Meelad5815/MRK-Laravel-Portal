@@ -30,7 +30,7 @@ The endpoint is:
 
 ## Security and operation
 - The endpoint requires HTTPS and a Bearer token; it is read-only and returns only CRM business fields.
-- Do not store CNIC, OTPs, passwords, bank details, identity document scans, or other sensitive credentials in this CRM sync.
+- The sync intentionally excludes free-text enquiry messages, customer notes, and work-order notes/descriptions to reduce accidental transfer of sensitive details. Do not store CNIC, OTPs, passwords, bank details, identity document scans, or other sensitive credentials in this CRM sync.
 - Laravel/MySQL remains the authoritative database. Sheets is a reporting mirror, not the primary backup.
 - The five-minute trigger can be removed from Apps Script Triggers; running setup again replaces only this sync's duplicate trigger.
 - Deploy this Laravel branch before running Apps Script setup. The branch/PR alone does not update the live website.
