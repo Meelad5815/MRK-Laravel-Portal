@@ -28,7 +28,11 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
-    'mrk_crm_sheets' => [\n        'token' => env('MRK_CRM_SHEETS_TOKEN'),\n    ],\n\n    'fitness_sheets' => [
+    'mrk_crm_sheets' => [
+        'token' => env('MRK_CRM_SHEETS_TOKEN'),
+    ],
+
+    'fitness_sheets' => [
         'token' => env('FITNESS_BACKUP_TOKEN'),
         'user_id' => env('FITNESS_BACKUP_USER_ID'),
         'web_app_url' => env('FITNESS_SHEETS_WEB_APP_URL'),
