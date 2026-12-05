@@ -356,4 +356,9 @@ Route::middleware('auth')->prefix('vu-study')->name('vu-study.')->group(function
 
 // MRK Hifz-e-Quran Live Muraja'ah (browser-based, no server-side audio storage).
 Route::view('/quran/murajaah', 'quran.murajaah')->name('quran.murajaah');
-\n\n// Protected read-only CRM snapshot for Google Apps Script.\nRoute::get('/api/integrations/mrk-crm-feed', [\\App\\Http\\Controllers\\CrmSheetsFeedController::class, '__invoke'])\n    ->middleware('throttle:12,1')\n    ->name('integrations.mrk-crm-feed');\n
+
+
+// Protected read-only CRM snapshot for Google Apps Script.
+Route::get('/api/integrations/mrk-crm-feed', [\App\Http\Controllers\CrmSheetsFeedController::class, '__invoke'])
+    ->middleware('throttle:12,1')
+    ->name('integrations.mrk-crm-feed');
