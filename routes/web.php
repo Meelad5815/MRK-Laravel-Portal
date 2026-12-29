@@ -141,6 +141,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::post('/dashboard/cashbook', [\App\Http\Controllers\WorkManagementController::class, 'storeTransaction'])->middleware('throttle:20,1')->name('admin.cash.store');
     Route::get('/dashboard/work-management/{workOrder}/receipt', [\App\Http\Controllers\WorkManagementController::class, 'receipt'])->whereNumber('workOrder')->name('admin.work.receipt');
     Route::view('/dashboard/online-work', 'admin.online-work')->name('admin.online-work');
+    Route::view('/dashboard/seller-intelligence', 'seller-intelligence')->name('admin.seller-intelligence');
     Route::post('/dashboard/system/run-pending-migrations', function (Request $request) {
         $request->validate([
             'backup_confirmed' => ['required', 'accepted'],
