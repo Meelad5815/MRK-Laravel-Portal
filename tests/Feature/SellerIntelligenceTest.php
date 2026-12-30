@@ -165,7 +165,7 @@ class SellerIntelligenceTest extends TestCase
         $admin = User::factory()->create(['is_admin' => true]);
         $now = now();
 
-        $productId = \\DB::table('seller_products')->insertGetId([
+        $productId = \DB::table('seller_products')->insertGetId([
             'user_id' => $admin->id,
             'marketplace_code' => 'daraz_pk',
             'title' => 'Snapshot Test Product',
@@ -175,7 +175,7 @@ class SellerIntelligenceTest extends TestCase
             'updated_at' => $now,
         ]);
 
-        \\DB::table('seller_product_observations')->insert([
+        \DB::table('seller_product_observations')->insert([
             'product_id' => $productId,
             'observed_at' => $now,
             'price' => 1500,
@@ -188,7 +188,7 @@ class SellerIntelligenceTest extends TestCase
             'updated_at' => $now,
         ]);
 
-        \\DB::table('seller_competitor_listings')->insert([
+        \DB::table('seller_competitor_listings')->insert([
             'user_id' => $admin->id,
             'product_id' => $productId,
             'marketplace_code' => 'daraz_pk',
