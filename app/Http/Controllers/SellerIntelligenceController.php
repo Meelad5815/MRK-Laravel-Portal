@@ -448,6 +448,8 @@ class SellerIntelligenceController extends Controller
             'products.*.reviewCount' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             'products.*.soldCount' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
             'products.*.sellersSeen' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'products.*.searchKeyword' => ['nullable', 'string', 'max:180'],
+            'products.*.resultPosition' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'products.*.seller' => ['nullable', 'string', 'max:120'],
             'products.*.url' => ['nullable', 'url', 'max:2000'],
             'products.*.imageUrl' => ['nullable', 'url', 'max:2000'],
