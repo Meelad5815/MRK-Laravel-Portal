@@ -148,6 +148,9 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::delete('/dashboard/seller-intelligence/watchlist/{watch}', [\App\Http\Controllers\SellerIntelligenceController::class, 'removeWatchlist'])->whereNumber('watch')->name('admin.seller-intelligence.watchlist.destroy');
     Route::post('/dashboard/seller-intelligence/competitors', [\App\Http\Controllers\SellerIntelligenceController::class, 'storeCompetitor'])->middleware('throttle:30,1')->name('admin.seller-intelligence.competitors.store');
     Route::post('/dashboard/seller-intelligence/keywords', [\App\Http\Controllers\SellerIntelligenceController::class, 'storeKeyword'])->middleware('throttle:30,1')->name('admin.seller-intelligence.keywords.store');
+    Route::post('/dashboard/seller-intelligence/projects', [\App\Http\Controllers\SellerIntelligenceController::class, 'storeProject'])->middleware('throttle:15,1')->name('admin.seller-intelligence.projects.store');
+    Route::patch('/dashboard/seller-intelligence/projects/{project}', [\App\Http\Controllers\SellerIntelligenceController::class, 'updateProjectStatus'])->whereNumber('project')->name('admin.seller-intelligence.projects.status');
+    Route::post('/dashboard/seller-intelligence/assistant', [\App\Http\Controllers\SellerIntelligenceController::class, 'askAssistant'])->middleware('throttle:10,1')->name('admin.seller-intelligence.assistant');
     Route::get('/dashboard/seller-intelligence/export', [\App\Http\Controllers\SellerIntelligenceController::class, 'export'])->name('admin.seller-intelligence.export');
     Route::post('/dashboard/system/run-pending-migrations', function (Request $request) {
         $request->validate([

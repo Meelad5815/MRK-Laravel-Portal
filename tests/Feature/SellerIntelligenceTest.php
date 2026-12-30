@@ -54,6 +54,28 @@ class SellerIntelligenceTest extends TestCase
         ]);
     }
 
+
+    public function test_admin_can_create_a_research_project_and_get_rule_based_assistant_summary(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)->post('/dashboard/seller-intelligence/projects', [
+            'name' => 'Home and Kitchen Research',
+            'description' => 'Compare product opportunities.',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('seller_research_projects', [
+            'user_id' => $admin->id,
+            'name' => 'Home and Kitchen Research',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin)->post('/dashboard/seller-intelligence/assistant', [
+            'question' => 'Summarize my workspace',
+        ])->assertRedirect()
+          ->assertSessionHas('assistant_answer');
+    }
+
     public function test_non_admin_cannot_access_seller_intelligence_workspace(): void
     {
         $user = User::factory()->create(['is_admin' => false]);
