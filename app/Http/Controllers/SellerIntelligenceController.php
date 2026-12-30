@@ -97,9 +97,9 @@ class SellerIntelligenceController extends Controller
                     'product_id' => $productId, 'observed_at' => now(),
                     'price' => $item['price'] ?? null, 'rating' => $item['rating'] ?? null,
                     'review_count' => $item['reviewCount'] ?? null, 'currency_code' => 'PKR',
-                    'metric_status' => 'user_input',
-                    'methodology' => 'Direct browser extension capture of visible Daraz listing fields; not sales, demand or organic rank data.',
-                    'raw_reference' => json_encode(['source' => 'MRK Daraz Chrome Extension direct sync', 'scan_position' => $position + 1, 'seller' => $item['seller'] ?? null, 'source_page' => $item['sourcePage'] ?? null, 'captured_at' => $item['capturedAt'] ?? null], JSON_UNESCAPED_SLASHES),
+                    'metric_status' => (!empty($huntingMetrics['sales_7d_estimate']) || !empty($huntingMetrics['sales_30d_estimate'])) ? 'estimated' : 'user_input',
+                    'methodology' => 'Visible Daraz fields are browser-captured. Weekly/monthly sales velocity and demand band are estimates derived only from changes in cumulative sold count across dated scans; no third-party sales feed or organic rank is claimed.',
+                    'raw_reference' => json_encode(['source' => 'MRK Daraz Chrome Extension direct sync', 'scan_position' => $position + 1, 'seller' => $item['seller'] ?? null, 'source_page' => $item['sourcePage'] ?? null, 'captured_at' => $item['capturedAt'] ?? null, 'sold_count_basis' => 'visible cumulative sold text; period sales require a prior dated observation'], JSON_UNESCAPED_SLASHES),
                     'created_at' => now(), 'updated_at' => now(),
                 ], $huntingMetrics));
                 DB::table('seller_competitor_listings')->insert([
@@ -162,7 +162,7 @@ class SellerIntelligenceController extends Controller
             return null;
         }
 
-        $baselineAt = \\Illuminate\\Support\\Carbon::parse($baseline->observed_at);
+        $baselineAt = Carbon::parse($baseline->observed_at);
         $elapsedDays = $baselineAt->diffInHours(now()) / 24;
         if ($elapsedDays < $minimumDays || $elapsedDays > $maximumDays) {
             return null;
