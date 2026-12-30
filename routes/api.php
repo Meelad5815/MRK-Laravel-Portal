@@ -7,3 +7,7 @@ use Illuminate\Support\Facades\Route;
 Route::post('/vu-study/sync', [VuStudyController::class, 'syncCompanion'])
     ->middleware('throttle:20,1')
     ->name('api.vu-study.sync');
+
+Route::post('/seller-intelligence/extension-sync', [\\App\\Http\\Controllers\\SellerIntelligenceController::class, 'syncExtension'])
+    ->middleware('throttle:20,1')
+    ->name('api.seller-intelligence.extension-sync');
