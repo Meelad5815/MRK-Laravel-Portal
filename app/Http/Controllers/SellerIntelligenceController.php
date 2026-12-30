@@ -179,7 +179,7 @@ class SellerIntelligenceController extends Controller
     public function importScan(Request $request)
     {
         $request->validate(['scan_file' => ['required', 'file', 'max:5120']]);
-        $payload = json_decode($request->file('scan_file')->get(), true);
+        $payload = json_decode(file_get_contents($request->file('scan_file')->getRealPath()), true);
 
         if (!is_array($payload) || !is_array($payload['products'] ?? null)) {
             return back()->withErrors(['scan_file' => 'Invalid MRK scan JSON. Please upload the JSON export from the MRK Daraz extension.']);
