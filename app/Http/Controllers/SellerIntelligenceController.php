@@ -11,6 +11,104 @@ use Illuminate\Validation\Rule;
 
 class SellerIntelligenceController extends Controller
 {
+
+    public function createExtensionToken(Request $request)
+    {
+        abort_unless(Schema::hasTable('seller_extension_tokens'), 503, 'Extension token storage migration is pending.');
+        $plainToken = bin2hex(random_bytes(32));
+        DB::transaction(function () use ($request, $plainToken) {
+            DB::table('seller_extension_tokens')->where('user_id', $request->user()->id)
+                ->whereNull('revoked_at')->update(['revoked_at' => now(), 'updated_at' => now()]);
+            DB::table('seller_extension_tokens')->insert([
+                'user_id' => $request->user()->id, 'token_hash' => hash('sha256', $plainToken),
+                'label' => 'MRK Daraz Chrome Extension', 'expires_at' => now()->addYear(),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
+        return back()->with('seller_extension_token_once', $plainToken)
+            ->with('success', 'Extension token created. Copy it now; it will not be shown again.');
+    }
+
+    public function revokeExtensionToken(Request $request)
+    {
+        if (Schema::hasTable('seller_extension_tokens')) {
+            DB::table('seller_extension_tokens')->where('user_id', $request->user()->id)
+                ->whereNull('revoked_at')->update(['revoked_at' => now(), 'updated_at' => now()]);
+        }
+        return back()->with('success', 'Active Seller Intelligence extension tokens revoked.');
+    }
+
+    public function syncExtension(Request $request)
+    {
+        abort_unless(Schema::hasTable('seller_extension_tokens') && Schema::hasTable('seller_products'), 503, 'Seller Intelligence setup is not complete.');
+        $authorization = (string) $request->header('Authorization');
+        $plainToken = str_starts_with($authorization, 'Bearer ') ? substr($authorization, 7) : '';
+        abort_if(!preg_match('/^[a-f0-9]{64}$/', $plainToken), 401, 'Missing or invalid bearer token.');
+        $token = DB::table('seller_extension_tokens')->where('token_hash', hash('sha256', $plainToken))->whereNull('revoked_at')->first();
+        abort_if(!$token || ($token->expires_at && now()->greaterThan($token->expires_at)), 401, 'Extension token is invalid, expired or revoked.');
+
+        $payload = $request->validate([
+            'products' => ['required', 'array', 'min:1', 'max:100'],
+            'products.*.title' => ['required', 'string', 'max:300'],
+            'products.*.price' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'products.*.rating' => ['nullable', 'numeric', 'min:0', 'max:5'],
+            'products.*.reviewCount' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            'products.*.seller' => ['nullable', 'string', 'max:120'],
+            'products.*.url' => ['nullable', 'url', 'max:2000'],
+            'products.*.imageUrl' => ['nullable', 'url', 'max:2000'],
+            'products.*.capturedAt' => ['nullable', 'date'],
+            'products.*.sourcePage' => ['nullable', 'url', 'max:2000'],
+        ]);
+
+        foreach ($payload['products'] as $item) {
+            foreach (['url', 'sourcePage'] as $field) {
+                if (!empty($item[$field])) {
+                    $host = strtolower((string) parse_url($item[$field], PHP_URL_HOST));
+                    if ($host !== 'daraz.pk' && !str_ends_with($host, '.daraz.pk')) {
+                        return response()->json(['message' => 'Only Daraz Pakistan listing and source URLs are accepted.'], 422);
+                    }
+                }
+            }
+        }
+
+        $received = 0;
+        DB::transaction(function () use ($payload, $token, &$received) {
+            foreach ($payload['products'] as $position => $item) {
+                $url = $item['url'] ?? null;
+                $product = $url ? DB::table('seller_products')->where('user_id', $token->user_id)->where('product_url', $url)->first() : null;
+                if ($product) {
+                    $productId = $product->id;
+                } else {
+                    $productId = DB::table('seller_products')->insertGetId([
+                        'user_id' => $token->user_id, 'marketplace_code' => 'daraz_pk',
+                        'external_product_id' => ($url && preg_match('/-i(\\\\d+)(?:-s\\\\d+)?\\\\.html/i', $url, $matches)) ? $matches[1] : null,
+                        'title' => mb_substr($item['title'], 0, 180), 'product_url' => $url,
+                        'image_url' => $item['imageUrl'] ?? null, 'currency_code' => 'PKR',
+                        'source_status' => 'user_input', 'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                }
+                DB::table('seller_product_observations')->insert([
+                    'product_id' => $productId, 'observed_at' => now(),
+                    'price' => $item['price'] ?? null, 'rating' => $item['rating'] ?? null,
+                    'review_count' => $item['reviewCount'] ?? null, 'currency_code' => 'PKR',
+                    'metric_status' => 'user_input',
+                    'methodology' => 'Direct browser extension capture of visible Daraz listing fields; not sales, demand or organic rank data.',
+                    'raw_reference' => json_encode(['source' => 'MRK Daraz Chrome Extension direct sync', 'scan_position' => $position + 1, 'seller' => $item['seller'] ?? null, 'source_page' => $item['sourcePage'] ?? null, 'captured_at' => $item['capturedAt'] ?? null], JSON_UNESCAPED_SLASHES),
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+                DB::table('seller_competitor_listings')->insert([
+                    'user_id' => $token->user_id, 'product_id' => $productId, 'marketplace_code' => 'daraz_pk',
+                    'seller_name' => $item['seller'] ?? null, 'listing_title' => mb_substr($item['title'], 0, 180),
+                    'listing_url' => $url, 'price' => $item['price'] ?? null, 'currency_code' => 'PKR',
+                    'metric_status' => 'user_input', 'observed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+                ]);
+                $received++;
+            }
+            DB::table('seller_extension_tokens')->where('id', $token->id)->update(['last_used_at' => now(), 'updated_at' => now()]);
+        });
+        return response()->json(['ok' => true, 'received' => $received, 'message' => 'Visible Daraz listing observations synced to your private workspace.']);
+    }
+
     public function index(Request $request)
     {
         if (!Schema::hasTable('seller_products')) {
