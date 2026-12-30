@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Schema;
@@ -453,8 +454,8 @@ class SellerIntelligenceController extends Controller
                     'rating' => $item['rating'] ?? null,
                     'review_count' => $item['reviewCount'] ?? null,
                     'currency_code' => 'PKR',
-                    'metric_status' => 'user_input',
-                    'methodology' => 'Visible Daraz listing fields captured in the user browser. Sales velocity and demand band are estimated only from cumulative sold-count changes across dated scans; scan order is not organic rank.',
+                    'metric_status' => (!empty($huntingMetrics['sales_7d_estimate']) || !empty($huntingMetrics['sales_30d_estimate'])) ? 'estimated' : 'user_input',
+                    'methodology' => 'Visible Daraz fields are browser-captured. Weekly/monthly sales velocity and demand band are estimates derived only from changes in cumulative sold count across dated scans; scan order is not organic rank.',
                     'raw_reference' => json_encode($reference, JSON_UNESCAPED_SLASHES),
                     'created_at' => now(),
                     'updated_at' => now(),
