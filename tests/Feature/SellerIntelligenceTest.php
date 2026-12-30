@@ -95,7 +95,7 @@ class SellerIntelligenceTest extends TestCase
             ]],
         ];
 
-        $file = \\Illuminate\\Http\\UploadedFile::fake()->createWithContent('mrk-scan.json', json_encode($scan));
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('mrk-scan.json', json_encode($scan));
 
         $this->actingAs($admin)
             ->post('/dashboard/seller-intelligence/import-scan', ['scan_file' => $file])
