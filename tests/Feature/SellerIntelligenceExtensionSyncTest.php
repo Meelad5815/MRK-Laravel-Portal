@@ -13,7 +13,7 @@ class SellerIntelligenceExtensionSyncTest extends TestCase
 
     public function test_extension_token_is_hashed_and_sync_is_scoped_to_its_owner(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->create(['is_admin' => true]);
         $other = User::factory()->create();
 
         $this->actingAs($owner)->post(route('admin.seller-intelligence.extension-token.create'))->assertRedirect();
