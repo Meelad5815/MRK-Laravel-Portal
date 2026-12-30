@@ -237,6 +237,7 @@ class SellerIntelligenceController extends Controller
 
         $userId = $request->user()->id;
         $hasHuntingMetrics = Schema::hasColumn('seller_product_observations', 'sold_count');
+        $hasKeywordRank = Schema::hasColumn('seller_product_observations', 'search_keyword');
         if ($hasHuntingMetrics) {
             $latestObservationIds = DB::table('seller_product_observations')
                 ->selectRaw('product_id, MAX(id) as latest_observation_id')
@@ -245,7 +246,9 @@ class SellerIntelligenceController extends Controller
                 ->leftJoinSub($latestObservationIds, 'latest', 'latest.product_id', '=', 'p.id')
                 ->leftJoin('seller_product_observations as o', 'o.id', '=', 'latest.latest_observation_id')
                 ->where('p.user_id', $userId)
-                ->select('p.*', 'o.price as latest_price', 'o.sold_count as latest_sold_count', 'o.sellers_seen as latest_sellers_seen', 'o.sales_7d_estimate as latest_sales_7d', 'o.sales_30d_estimate as latest_sales_30d', 'o.demand_score as latest_demand_score', 'o.demand_band as latest_demand_band', 'o.search_keyword as latest_search_keyword', 'o.result_position as latest_result_position')
+                ->select('p.*', 'o.price as latest_price', 'o.sold_count as latest_sold_count', 'o.sellers_seen as latest_sellers_seen', 'o.sales_7d_estimate as latest_sales_7d', 'o.sales_30d_estimate as latest_sales_30d', 'o.demand_score as latest_demand_score', 'o.demand_band as latest_demand_band')
+                ->addSelect(DB::raw($hasKeywordRank ? 'o.search_keyword as latest_search_keyword' : 'NULL as latest_search_keyword'))
+                ->addSelect(DB::raw($hasKeywordRank ? 'o.result_position as latest_result_position' : 'NULL as latest_result_position'))
                 ->latest('p.created_at')->limit(100)->get();
         } else {
             $products = DB::table('seller_products')->where('user_id', $userId)->latest()->limit(100)->get();
