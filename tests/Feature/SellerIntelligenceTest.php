@@ -120,6 +120,46 @@ class SellerIntelligenceTest extends TestCase
         ]);
     }
 
+    public function test_admin_can_calculate_and_save_a_transparent_product_opportunity_score(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)->post('/dashboard/seller-intelligence/products', [
+            'title' => 'Opportunity Test Product',
+            'price' => 2500,
+            'rating' => 4.5,
+            'review_count' => 120,
+        ])->assertRedirect();
+
+        $productId = (int) \\DB::table('seller_products')
+            ->where('user_id', $admin->id)
+            ->value('id');
+
+        $this->actingAs($admin)->post('/dashboard/seller-intelligence/opportunity-score', [
+            'product_id' => $productId,
+            'purchase_cost' => 1000,
+            'shipping_cost' => 150,
+            'marketplace_fees' => 250,
+            'other_costs' => 50,
+            'competition_score' => 40,
+        ])->assertRedirect()
+          ->assertSessionHas('opportunity_result');
+
+        $this->assertDatabaseHas('seller_product_observations', [
+            'product_id' => $productId,
+            'price' => 2500,
+            'competition_score' => 40,
+            'metric_status' => 'user_input',
+        ]);
+        $this->assertStringContainsString(
+            'rule-based screening score',
+            (string) \\DB::table('seller_product_observations')
+                ->where('product_id', $productId)
+                ->orderByDesc('id')
+                ->value('methodology')
+        );
+    }
+
     public function test_non_admin_cannot_access_seller_intelligence_workspace(): void
     {
         $user = User::factory()->create(['is_admin' => false]);
