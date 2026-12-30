@@ -142,8 +142,8 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/dashboard/work-management/{workOrder}/receipt', [\App\Http\Controllers\WorkManagementController::class, 'receipt'])->whereNumber('workOrder')->name('admin.work.receipt');
     Route::view('/dashboard/online-work', 'admin.online-work')->name('admin.online-work');
     Route::get('/dashboard/seller-intelligence', [\App\Http\Controllers\SellerIntelligenceController::class, 'index'])->name('admin.seller-intelligence');
-    Route::post('/dashboard/seller-intelligence/extension-token', [\\App\\Http\\Controllers\\SellerIntelligenceController::class, 'createExtensionToken'])->middleware('throttle:3,1')->name('admin.seller-intelligence.extension-token.create');
-    Route::delete('/dashboard/seller-intelligence/extension-token', [\\App\\Http\\Controllers\\SellerIntelligenceController::class, 'revokeExtensionToken'])->middleware('throttle:5,1')->name('admin.seller-intelligence.extension-token.revoke');
+    Route::post('/dashboard/seller-intelligence/extension-token', [\App\Http\Controllers\SellerIntelligenceController::class, 'createExtensionToken'])->middleware('throttle:3,1')->name('admin.seller-intelligence.extension-token.create');
+    Route::delete('/dashboard/seller-intelligence/extension-token', [\App\Http\Controllers\SellerIntelligenceController::class, 'revokeExtensionToken'])->middleware('throttle:5,1')->name('admin.seller-intelligence.extension-token.revoke');
     Route::post('/dashboard/seller-intelligence/products', [\App\Http\Controllers\SellerIntelligenceController::class, 'storeProduct'])->middleware('throttle:30,1')->name('admin.seller-intelligence.products.store');
     Route::post('/dashboard/seller-intelligence/import-scan', [\App\Http\Controllers\SellerIntelligenceController::class, 'importScan'])->middleware('throttle:10,1')->name('admin.seller-intelligence.import-scan');
     Route::post('/dashboard/seller-intelligence/opportunity-score', [\App\Http\Controllers\SellerIntelligenceController::class, 'scoreOpportunity'])->middleware('throttle:20,1')->name('admin.seller-intelligence.opportunity-score');
