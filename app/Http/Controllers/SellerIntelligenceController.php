@@ -11,7 +11,11 @@ class SellerIntelligenceController extends Controller
 {
     public function index(Request $request)
     {
-        if (!Schema::hasTable('seller_products')) {\n            return view('seller-intelligence-pending');\n        }\n\n        $userId = $request->user()->id;
+        if (!Schema::hasTable('seller_products')) {
+            return view('seller-intelligence-pending');
+        }
+
+        $userId = $request->user()->id;
         $products = DB::table('seller_products')->where('user_id', $userId)->latest()->limit(100)->get();
         $watchlist = DB::table('seller_watchlist_items as w')->join('seller_products as p', 'p.id', '=', 'w.product_id')
             ->where('w.user_id', $userId)->select('w.id as watch_id', 'w.note', 'p.*')->latest('w.created_at')->limit(100)->get();
