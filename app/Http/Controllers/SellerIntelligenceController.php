@@ -56,6 +56,8 @@ class SellerIntelligenceController extends Controller
             'products.*.reviewCount' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             'products.*.soldCount' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
             'products.*.sellersSeen' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'products.*.searchKeyword' => ['nullable', 'string', 'max:180'],
+            'products.*.resultPosition' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'products.*.seller' => ['nullable', 'string', 'max:120'],
             'products.*.url' => ['nullable', 'url', 'max:2000'],
             'products.*.imageUrl' => ['nullable', 'url', 'max:2000'],
@@ -139,7 +141,7 @@ class SellerIntelligenceController extends Controller
             $band = [1 => 'Low', 2 => 'Below average', 3 => 'Average', 4 => 'High', 5 => 'Very high'][$score];
         }
 
-        return [
+        $metrics = [
             'sold_count' => $soldCount,
             'sellers_seen' => $sellersSeen > 0 ? $sellersSeen : (isset($item['sellersSeen']) ? (int) $item['sellersSeen'] : null),
             'sales_7d_estimate' => $sales7d,
@@ -147,6 +149,13 @@ class SellerIntelligenceController extends Controller
             'demand_score' => $score,
             'demand_band' => $band,
         ];
+
+        if (Schema::hasColumn('seller_product_observations', 'search_keyword')) {
+            $metrics['search_keyword'] = isset($item['searchKeyword']) ? mb_substr(trim($item['searchKeyword']), 0, 180) : null;
+            $metrics['result_position'] = isset($item['resultPosition']) ? (int) $item['resultPosition'] : null;
+        }
+
+        return $metrics;
     }
 
     private function estimatePeriodSales(int $productId, int $currentSoldCount, int $periodDays, int $minimumDays, int $maximumDays): ?int
@@ -177,6 +186,49 @@ class SellerIntelligenceController extends Controller
         return (int) round(($delta / $elapsedDays) * $periodDays);
     }
 
+
+    public function syncKeyword(Request $request)
+    {
+        abort_unless(Schema::hasTable('seller_extension_tokens') && Schema::hasTable('seller_keyword_metrics'), 503, 'Seller Intelligence database setup is not complete.');
+        abort_unless(Schema::hasColumn('seller_keyword_metrics', 'results_count'), 503, 'Keyword tracking migration is pending.');
+
+        $authorization = (string) $request->header('Authorization');
+        $plainToken = str_starts_with($authorization, 'Bearer ') ? substr($authorization, 7) : '';
+        abort_if(!preg_match('/^[a-f0-9]{64}$/', $plainToken), 401, 'Missing or invalid bearer token.');
+        $token = DB::table('seller_extension_tokens')->where('token_hash', hash('sha256', $plainToken))->whereNull('revoked_at')->first();
+        abort_if(!$token || ($token->expires_at && now()->greaterThan($token->expires_at)), 401, 'Extension token is invalid, expired or revoked.');
+
+        $data = $request->validate([
+            'keyword' => ['required', 'string', 'max:180'],
+            'resultsCount' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'sellersSeen' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'sourcePage' => ['required', 'url', 'max:2000'],
+            'capturedAt' => ['nullable', 'date'],
+        ]);
+
+        $host = strtolower((string) parse_url($data['sourcePage'], PHP_URL_HOST));
+        abort_unless($host === 'daraz.pk' || str_ends_with($host, '.daraz.pk'), 422, 'Only Daraz Pakistan search pages are accepted.');
+
+        DB::table('seller_keyword_metrics')->insert([
+            'user_id' => $token->user_id,
+            'marketplace_code' => 'daraz_pk',
+            'keyword' => trim($data['keyword']),
+            'search_volume' => null,
+            'results_count' => $data['resultsCount'] ?? null,
+            'sellers_seen' => $data['sellersSeen'] ?? null,
+            'competition_score' => null,
+            'currency_code' => 'PKR',
+            'metric_status' => 'observed',
+            'methodology' => 'Observed Daraz search page capture. Visible result count and seller coverage are scan-level observations, not search volume or a complete marketplace competition census.',
+            'observed_at' => isset($data['capturedAt']) ? Carbon::parse($data['capturedAt']) : now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('seller_extension_tokens')->where('id', $token->id)->update(['last_used_at' => now(), 'updated_at' => now()]);
+
+        return response()->json(['ok' => true, 'keyword' => trim($data['keyword']), 'message' => 'Observed keyword search saved. Search volume remains unavailable without an authorized source.']);
+    }
+
     public function index(Request $request)
     {
         if (!Schema::hasTable('seller_products')) {
@@ -193,7 +245,7 @@ class SellerIntelligenceController extends Controller
                 ->leftJoinSub($latestObservationIds, 'latest', 'latest.product_id', '=', 'p.id')
                 ->leftJoin('seller_product_observations as o', 'o.id', '=', 'latest.latest_observation_id')
                 ->where('p.user_id', $userId)
-                ->select('p.*', 'o.price as latest_price', 'o.sold_count as latest_sold_count', 'o.sellers_seen as latest_sellers_seen', 'o.sales_7d_estimate as latest_sales_7d', 'o.sales_30d_estimate as latest_sales_30d', 'o.demand_score as latest_demand_score', 'o.demand_band as latest_demand_band')
+                ->select('p.*', 'o.price as latest_price', 'o.sold_count as latest_sold_count', 'o.sellers_seen as latest_sellers_seen', 'o.sales_7d_estimate as latest_sales_7d', 'o.sales_30d_estimate as latest_sales_30d', 'o.demand_score as latest_demand_score', 'o.demand_band as latest_demand_band', 'o.search_keyword as latest_search_keyword', 'o.result_position as latest_result_position')
                 ->latest('p.created_at')->limit(100)->get();
         } else {
             $products = DB::table('seller_products')->where('user_id', $userId)->latest()->limit(100)->get();
