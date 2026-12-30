@@ -22,13 +22,15 @@ class SellerIntelligenceController extends Controller
             ->where('w.user_id', $userId)->select('w.id as watch_id', 'w.note', 'p.*')->latest('w.created_at')->limit(100)->get();
         $competitors = DB::table('seller_competitor_listings')->where('user_id', $userId)->latest('observed_at')->limit(100)->get();
         $keywords = DB::table('seller_keyword_metrics')->where('user_id', $userId)->latest('observed_at')->limit(100)->get();
+        $projects = DB::table('seller_research_projects')->where('user_id', $userId)->latest()->limit(100)->get();
         $counts = [
             'products' => DB::table('seller_products')->where('user_id', $userId)->count(),
             'watchlist' => DB::table('seller_watchlist_items')->where('user_id', $userId)->count(),
             'competitors' => DB::table('seller_competitor_listings')->where('user_id', $userId)->count(),
             'keywords' => DB::table('seller_keyword_metrics')->where('user_id', $userId)->count(),
+            'projects' => DB::table('seller_research_projects')->where('user_id', $userId)->count(),
         ];
-        return view('seller-intelligence', compact('products', 'watchlist', 'competitors', 'keywords', 'counts'));
+        return view('seller-intelligence', compact('products', 'watchlist', 'competitors', 'keywords', 'projects', 'counts'));
     }
 
     public function storeProduct(Request $request)
@@ -118,6 +120,58 @@ class SellerIntelligenceController extends Controller
             'observed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
         ]);
         return back()->with('success', 'Keyword saved. Metrics are labelled as user-entered.');
+    }
+
+
+    public function storeProject(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:160'],
+            'description' => ['nullable', 'string', 'max:4000'],
+        ]);
+        DB::table('seller_research_projects')->insert([
+            'user_id' => $request->user()->id,
+            'name' => $data['name'],
+            'description' => $data['description'] ?? null,
+            'marketplace_code' => 'daraz_pk',
+            'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        return back()->with('success', 'Research project created.');
+    }
+
+    public function updateProjectStatus(Request $request, int $project)
+    {
+        $data = $request->validate(['status' => ['required', Rule::in(['active', 'archived'])]]);
+        DB::table('seller_research_projects')->where('id', $project)
+            ->where('user_id', $request->user()->id)
+            ->update(['status' => $data['status'], 'updated_at' => now()]);
+        return back()->with('success', 'Project status updated.');
+    }
+
+    public function askAssistant(Request $request)
+    {
+        $data = $request->validate(['question' => ['required', 'string', 'max:500']]);
+        $userId = $request->user()->id;
+        $question = mb_strtolower($data['question']);
+        $products = DB::table('seller_products')->where('user_id', $userId)->count();
+        $watchlist = DB::table('seller_watchlist_items')->where('user_id', $userId)->count();
+        $competitors = DB::table('seller_competitor_listings')->where('user_id', $userId)->count();
+        $keywords = DB::table('seller_keyword_metrics')->where('user_id', $userId)->count();
+        $projects = DB::table('seller_research_projects')->where('user_id', $userId)->count();
+
+        if (preg_match('/keyword|search volume|کی.?ورڈ|لفظ/u', $question)) {
+            $answer = "آپ کے workspace میں {$keywords} محفوظ keywords ہیں۔ Search volume صرف اسی وقت verified سمجھیں جب واضح اور قابلِ اعتماد source موجود ہو۔ فی الحال دستی اندراجات کو Daraz کی حقیقی demand نہ سمجھیں۔";
+        } elseif (preg_match('/competitor|seller|مقابل/u', $question)) {
+            $answer = "آپ نے {$competitors} competitor observations محفوظ کی ہیں۔ یہ آپ کے اپنے مشاہدات ہیں، پورے Daraz marketplace کا مکمل sample نہیں۔ قیمتوں کا تقابل ایک ہی وقت اور یکساں specification پر کریں۔";
+        } elseif (preg_match('/watch|track|نگرانی/u', $question)) {
+            $answer = "آپ کی watchlist میں {$watchlist} products ہیں۔ Price history بنانے کے لیے نئی تاریخ کے ساتھ نئی observation محفوظ کریں؛ اس وقت خودکار background scraping فعال نہیں۔";
+        } elseif (preg_match('/project|منصوب/u', $question)) {
+            $answer = "آپ کے پاس {$projects} research projects ہیں۔ ہر project کو ایک niche یا product category کے لیے رکھیں اور متعلقہ products اور competitor observations کو اس کے ساتھ منظم کریں۔";
+        } else {
+            $answer = "آپ کے workspace کا خلاصہ: {$products} products، {$watchlist} watchlist items، {$competitors} competitor records، {$keywords} keywords اور {$projects} research projects۔ یہ جواب آپ کے محفوظ Laravel ڈیٹا پر مبنی rule-based analysis ہے؛ کوئی external AI model اس وقت منسلک نہیں۔";
+        }
+        return back()->with('assistant_question', $data['question'])->with('assistant_answer', $answer);
     }
 
     public function export(Request $request)
