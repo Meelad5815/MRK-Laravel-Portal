@@ -141,14 +141,14 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::post('/dashboard/cashbook', [\App\Http\Controllers\WorkManagementController::class, 'storeTransaction'])->middleware('throttle:20,1')->name('admin.cash.store');
     Route::get('/dashboard/work-management/{workOrder}/receipt', [\App\Http\Controllers\WorkManagementController::class, 'receipt'])->whereNumber('workOrder')->name('admin.work.receipt');
     Route::view('/dashboard/online-work', 'admin.online-work')->name('admin.online-work');
-    Route::get('/dashboard/seller-intelligence', [\\App\\Http\\Controllers\\SellerIntelligenceController::class, 'index'])->name('admin.seller-intelligence');
-    Route::post('/dashboard/seller-intelligence/products', [\\App\\Http\\Controllers\\SellerIntelligenceController::class, 'storeProduct'])->middleware('throttle:30,1')->name('admin.seller-intelligence.products.store');
-    Route::delete('/dashboard/seller-intelligence/products/{product}', [\\App\\Http\\Controllers\\SellerIntelligenceController::class, 'deleteProduct'])->whereNumber('product')->name('admin.seller-intelligence.products.destroy');
-    Route::post('/dashboard/seller-intelligence/watchlist', [\\App\\Http\\Controllers\\SellerIntelligenceController::class, 'addWatchlist'])->name('admin.seller-intelligence.watchlist.store');
-    Route::delete('/dashboard/seller-intelligence/watchlist/{watch}', [\\App\\Http\\Controllers\\SellerIntelligenceController::class, 'removeWatchlist'])->whereNumber('watch')->name('admin.seller-intelligence.watchlist.destroy');
-    Route::post('/dashboard/seller-intelligence/competitors', [\\App\\Http\\Controllers\\SellerIntelligenceController::class, 'storeCompetitor'])->middleware('throttle:30,1')->name('admin.seller-intelligence.competitors.store');
-    Route::post('/dashboard/seller-intelligence/keywords', [\\App\\Http\\Controllers\\SellerIntelligenceController::class, 'storeKeyword'])->middleware('throttle:30,1')->name('admin.seller-intelligence.keywords.store');
-    Route::get('/dashboard/seller-intelligence/export', [\\App\\Http\\Controllers\\SellerIntelligenceController::class, 'export'])->name('admin.seller-intelligence.export');
+    Route::get('/dashboard/seller-intelligence', [\App\Http\Controllers\SellerIntelligenceController::class, 'index'])->name('admin.seller-intelligence');
+    Route::post('/dashboard/seller-intelligence/products', [\App\Http\Controllers\SellerIntelligenceController::class, 'storeProduct'])->middleware('throttle:30,1')->name('admin.seller-intelligence.products.store');
+    Route::delete('/dashboard/seller-intelligence/products/{product}', [\App\Http\Controllers\SellerIntelligenceController::class, 'deleteProduct'])->whereNumber('product')->name('admin.seller-intelligence.products.destroy');
+    Route::post('/dashboard/seller-intelligence/watchlist', [\App\Http\Controllers\SellerIntelligenceController::class, 'addWatchlist'])->name('admin.seller-intelligence.watchlist.store');
+    Route::delete('/dashboard/seller-intelligence/watchlist/{watch}', [\App\Http\Controllers\SellerIntelligenceController::class, 'removeWatchlist'])->whereNumber('watch')->name('admin.seller-intelligence.watchlist.destroy');
+    Route::post('/dashboard/seller-intelligence/competitors', [\App\Http\Controllers\SellerIntelligenceController::class, 'storeCompetitor'])->middleware('throttle:30,1')->name('admin.seller-intelligence.competitors.store');
+    Route::post('/dashboard/seller-intelligence/keywords', [\App\Http\Controllers\SellerIntelligenceController::class, 'storeKeyword'])->middleware('throttle:30,1')->name('admin.seller-intelligence.keywords.store');
+    Route::get('/dashboard/seller-intelligence/export', [\App\Http\Controllers\SellerIntelligenceController::class, 'export'])->name('admin.seller-intelligence.export');
     Route::post('/dashboard/system/run-pending-migrations', function (Request $request) {
         $request->validate([
             'backup_confirmed' => ['required', 'accepted'],
