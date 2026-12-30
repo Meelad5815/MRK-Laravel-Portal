@@ -160,6 +160,56 @@ class SellerIntelligenceTest extends TestCase
         );
     }
 
+    public function test_admin_sees_private_market_snapshot_and_seller_aggregates(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $now = now();
+
+        $productId = \\DB::table('seller_products')->insertGetId([
+            'user_id' => $admin->id,
+            'marketplace_code' => 'daraz_pk',
+            'title' => 'Snapshot Test Product',
+            'currency_code' => 'PKR',
+            'source_status' => 'user_input',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        \\DB::table('seller_product_observations')->insert([
+            'product_id' => $productId,
+            'observed_at' => $now,
+            'price' => 1500,
+            'rating' => 4.5,
+            'review_count' => 20,
+            'currency_code' => 'PKR',
+            'metric_status' => 'user_input',
+            'methodology' => 'Test visible listing observation.',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        \\DB::table('seller_competitor_listings')->insert([
+            'user_id' => $admin->id,
+            'product_id' => $productId,
+            'marketplace_code' => 'daraz_pk',
+            'seller_name' => 'Snapshot Store',
+            'listing_title' => 'Snapshot Test Product',
+            'price' => 1500,
+            'currency_code' => 'PKR',
+            'metric_status' => 'user_input',
+            'observed_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $this->actingAs($admin)
+            ->get('/dashboard/seller-intelligence')
+            ->assertOk()
+            ->assertSee('Market Snapshot')
+            ->assertSee('Snapshot Store')
+            ->assertSee('Saved observations');
+    }
+
     public function test_non_admin_cannot_access_seller_intelligence_workspace(): void
     {
         $user = User::factory()->create(['is_admin' => false]);
