@@ -143,7 +143,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::view('/dashboard/online-work', 'admin.online-work')->name('admin.online-work');
     Route::get('/dashboard/seller-intelligence', [\App\Http\Controllers\SellerIntelligenceController::class, 'index'])->name('admin.seller-intelligence');
     Route::post('/dashboard/seller-intelligence/products', [\App\Http\Controllers\SellerIntelligenceController::class, 'storeProduct'])->middleware('throttle:30,1')->name('admin.seller-intelligence.products.store');
-    Route::post('/dashboard/seller-intelligence/import-scan', [\\App\\Http\\Controllers\\SellerIntelligenceController::class, 'importScan'])->middleware('throttle:10,1')->name('admin.seller-intelligence.import-scan');
+    Route::post('/dashboard/seller-intelligence/import-scan', [\App\Http\Controllers\SellerIntelligenceController::class, 'importScan'])->middleware('throttle:10,1')->name('admin.seller-intelligence.import-scan');
     Route::delete('/dashboard/seller-intelligence/products/{product}', [\App\Http\Controllers\SellerIntelligenceController::class, 'deleteProduct'])->whereNumber('product')->name('admin.seller-intelligence.products.destroy');
     Route::post('/dashboard/seller-intelligence/watchlist', [\App\Http\Controllers\SellerIntelligenceController::class, 'addWatchlist'])->name('admin.seller-intelligence.watchlist.store');
     Route::delete('/dashboard/seller-intelligence/watchlist/{watch}', [\App\Http\Controllers\SellerIntelligenceController::class, 'removeWatchlist'])->whereNumber('watch')->name('admin.seller-intelligence.watchlist.destroy');
