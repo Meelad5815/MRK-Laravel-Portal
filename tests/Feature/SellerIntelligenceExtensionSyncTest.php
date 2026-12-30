@@ -38,6 +38,8 @@ class SellerIntelligenceExtensionSyncTest extends TestCase
                 'reviewCount' => 12,
                 'soldCount' => 125,
                 'sellersSeen' => 2,
+                'searchKeyword' => 'cricket bat',
+                'resultPosition' => 3,
                 'seller' => 'Test Store',
                 'url' => 'https://www.daraz.pk/products/test-i123456.html',
                 'sourcePage' => 'https://www.daraz.pk/catalog/?q=test',
@@ -55,6 +57,8 @@ class SellerIntelligenceExtensionSyncTest extends TestCase
             'price' => 1299,
             'sold_count' => 125,
             'sellers_seen' => 2,
+            'search_keyword' => 'cricket bat',
+            'result_position' => 3,
         ]);
         $this->assertDatabaseHas('seller_competitor_listings', [
             'user_id' => $owner->id,
@@ -117,6 +121,39 @@ class SellerIntelligenceExtensionSyncTest extends TestCase
         $this->assertSame(4.0, (float) $latest->demand_score);
         $this->assertSame('High', $latest->demand_band);
         $this->assertSame('estimated', $latest->metric_status);
+    }
+
+
+    public function test_extension_can_save_observed_keyword_results_without_fabricating_search_volume(): void
+    {
+        $owner = User::factory()->create();
+        $plainToken = bin2hex(random_bytes(32));
+        DB::table('seller_extension_tokens')->insert([
+            'user_id' => $owner->id,
+            'token_hash' => hash('sha256', $plainToken),
+            'label' => 'Test extension',
+            'expires_at' => now()->addYear(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->postJson('/api/seller-intelligence/keyword-sync', [
+            'keyword' => 'kitchen gadgets',
+            'resultsCount' => 42,
+            'sellersSeen' => 18,
+            'sourcePage' => 'https://www.daraz.pk/catalog/?q=kitchen+gadgets',
+            'capturedAt' => now()->toIso8601String(),
+        ], ['Authorization' => 'Bearer '.$plainToken])->assertOk()
+            ->assertJsonPath('keyword', 'kitchen gadgets');
+
+        $this->assertDatabaseHas('seller_keyword_metrics', [
+            'user_id' => $owner->id,
+            'keyword' => 'kitchen gadgets',
+            'search_volume' => null,
+            'results_count' => 42,
+            'sellers_seen' => 18,
+            'metric_status' => 'observed',
+        ]);
     }
 
     public function test_extension_sync_rejects_missing_revoked_and_non_daraz_tokens_or_urls(): void
