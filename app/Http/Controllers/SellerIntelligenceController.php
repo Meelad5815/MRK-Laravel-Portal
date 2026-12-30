@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 class SellerIntelligenceController extends Controller
@@ -172,6 +173,107 @@ class SellerIntelligenceController extends Controller
             $answer = "آپ کے workspace کا خلاصہ: {$products} products، {$watchlist} watchlist items، {$competitors} competitor records، {$keywords} keywords اور {$projects} research projects۔ یہ جواب آپ کے محفوظ Laravel ڈیٹا پر مبنی rule-based analysis ہے؛ کوئی external AI model اس وقت منسلک نہیں۔";
         }
         return back()->with('assistant_question', $data['question'])->with('assistant_answer', $answer);
+    }
+
+
+    public function importScan(Request $request)
+    {
+        $request->validate(['scan_file' => ['required', 'file', 'max:5120']]);
+        $payload = json_decode($request->file('scan_file')->get(), true);
+
+        if (!is_array($payload) || !is_array($payload['products'] ?? null)) {
+            return back()->withErrors(['scan_file' => 'Invalid MRK scan JSON. Please upload the JSON export from the MRK Daraz extension.']);
+        }
+
+        $validator = Validator::make($payload, [
+            'products' => ['required', 'array', 'min:1', 'max:100'],
+            'products.*.title' => ['required', 'string', 'max:300'],
+            'products.*.price' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'products.*.rating' => ['nullable', 'numeric', 'min:0', 'max:5'],
+            'products.*.reviewCount' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            'products.*.seller' => ['nullable', 'string', 'max:120'],
+            'products.*.url' => ['nullable', 'url', 'max:2000'],
+            'products.*.imageUrl' => ['nullable', 'url', 'max:2000'],
+            'products.*.capturedAt' => ['nullable', 'date'],
+            'products.*.sourcePage' => ['nullable', 'url', 'max:2000'],
+        ]);
+        $data = $validator->validate();
+
+        foreach ($data['products'] as $item) {
+            foreach (['url', 'sourcePage'] as $urlField) {
+                if (!empty($item[$urlField])) {
+                    $host = strtolower((string) parse_url($item[$urlField], PHP_URL_HOST));
+                    if ($host !== 'daraz.pk' && !str_ends_with($host, '.daraz.pk')) {
+                        return back()->withErrors(['scan_file' => 'The scan contains a non-Daraz listing or source URL. No records were imported.']);
+                    }
+                }
+            }
+        }
+
+        $userId = $request->user()->id;
+        $imported = 0;
+        DB::transaction(function () use ($data, $userId, &$imported) {
+            foreach ($data['products'] as $position => $item) {
+                $url = $item['url'] ?? null;
+                $existing = $url
+                    ? DB::table('seller_products')->where('user_id', $userId)->where('product_url', $url)->first()
+                    : null;
+
+                $productId = $existing?->id;
+                if (!$productId) {
+                    $productId = DB::table('seller_products')->insertGetId([
+                        'user_id' => $userId,
+                        'marketplace_code' => 'daraz_pk',
+                        'external_product_id' => ($url && preg_match('/-i(\\d+)(?:-s\\d+)?\\.html/i', $url, $matches)) ? $matches[1] : null,
+                        'title' => mb_substr($item['title'], 0, 180),
+                        'product_url' => $url,
+                        'image_url' => $item['imageUrl'] ?? null,
+                        'currency_code' => 'PKR',
+                        'source_status' => 'user_input',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                $reference = [
+                    'source' => 'MRK Chrome Extension visible-page scan',
+                    'scan_position' => $position + 1,
+                    'source_page' => $item['sourcePage'] ?? null,
+                    'captured_at' => $item['capturedAt'] ?? null,
+                ];
+                DB::table('seller_product_observations')->insert([
+                    'product_id' => $productId,
+                    'observed_at' => now(),
+                    'price' => $item['price'] ?? null,
+                    'rating' => $item['rating'] ?? null,
+                    'review_count' => $item['reviewCount'] ?? null,
+                    'currency_code' => 'PKR',
+                    'metric_status' => 'user_input',
+                    'methodology' => 'Visible listing fields captured by the user in their browser. Scan order is not an organic rank measurement; sales and demand are not inferred.',
+                    'raw_reference' => json_encode($reference, JSON_UNESCAPED_SLASHES),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                DB::table('seller_competitor_listings')->insert([
+                    'user_id' => $userId,
+                    'product_id' => $productId,
+                    'marketplace_code' => 'daraz_pk',
+                    'seller_name' => $item['seller'] ?? null,
+                    'listing_title' => mb_substr($item['title'], 0, 180),
+                    'listing_url' => $url,
+                    'price' => $item['price'] ?? null,
+                    'currency_code' => 'PKR',
+                    'metric_status' => 'user_input',
+                    'observed_at' => now(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $imported++;
+            }
+        });
+
+        return back()->with('success', "{$imported} Daraz listing observations imported from your browser scan.");
     }
 
     public function export(Request $request)
