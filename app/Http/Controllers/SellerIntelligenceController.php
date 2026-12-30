@@ -276,6 +276,60 @@ class SellerIntelligenceController extends Controller
         return back()->with('success', "{$imported} Daraz listing observations imported from your browser scan.");
     }
 
+    public function scoreOpportunity(Request $request)
+    {
+        $data = $request->validate([
+            'product_id' => ['required', 'integer', Rule::exists('seller_products', 'id')->where('user_id', $request->user()->id)],
+            'purchase_cost' => ['required', 'numeric', 'min:0', 'max:999999999'],
+            'shipping_cost' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'marketplace_fees' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'other_costs' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'competition_score' => ['required', 'numeric', 'min:0', 'max:100'],
+        ]);
+
+        $product = DB::table('seller_products')->where('id', $data['product_id'])
+            ->where('user_id', $request->user()->id)->first();
+        $latest = DB::table('seller_product_observations')->where('product_id', $product->id)
+            ->orderByDesc('observed_at')->orderByDesc('id')->first();
+
+        if (!$latest || $latest->price === null || (float) $latest->price <= 0) {
+            return back()->withErrors(['product_id' => 'This product has no captured selling price. Import a Daraz scan or save a price first.']);
+        }
+
+        $selling = (float) $latest->price;
+        $purchase = (float) $data['purchase_cost'];
+        $shipping = (float) ($data['shipping_cost'] ?? 0);
+        $fees = (float) ($data['marketplace_fees'] ?? 0);
+        $other = (float) ($data['other_costs'] ?? 0);
+        $totalCost = $purchase + $shipping + $fees + $other;
+        $profit = $selling - $totalCost;
+        $margin = ($profit / $selling) * 100;
+        $marginPoints = max(0, min(40, $margin));
+        $ratingPoints = $latest->rating === null ? 0 : ((float) $latest->rating / 5) * 20;
+        $competitionPoints = ((100 - (float) $data['competition_score']) / 100) * 25;
+        $reviews = (int) ($latest->review_count ?? 0);
+        $reviewPoints = $reviews > 0 ? min(15, log10($reviews + 1) * 5) : 0;
+        $score = (int) round($marginPoints + $ratingPoints + $competitionPoints + $reviewPoints);
+
+        $methodology = sprintf(
+            'User-entered costs: purchase PKR %.2f, shipping PKR %.2f, marketplace fees PKR %.2f, other costs PKR %.2f. Calculated unit profit PKR %.2f; margin %.2f%%; rule-based screening score %d/100. Weights: margin up to 40, listing rating up to 20, lower user-assessed competition up to 25, review-count signal up to 15. This is not a sales forecast or verified marketplace demand metric.',
+            $purchase, $shipping, $fees, $other, $profit, $margin, $score
+        );
+
+        DB::table('seller_product_observations')->insert([
+            'product_id' => $product->id, 'observed_at' => now(), 'price' => $selling,
+            'rating' => $latest->rating, 'review_count' => $latest->review_count,
+            'competition_score' => $data['competition_score'],
+            'currency_code' => $latest->currency_code ?: 'PKR', 'metric_status' => 'user_input',
+            'methodology' => $methodology, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return back()->with('opportunity_result', sprintf(
+            '%s — score %d/100; selling price PKR %s; total cost PKR %s; estimated unit profit PKR %s; margin %.2f%%. This screening score uses your inputs and visible listing signals only.',
+            $product->title, $score, number_format($selling, 2), number_format($totalCost, 2), number_format($profit, 2), $margin
+        ));
+    }
+
     public function export(Request $request)
     {
         $rows = DB::table('seller_products')->where('user_id', $request->user()->id)->orderBy('id')->get(['title','category','brand','product_url','currency_code','source_status','created_at']);
