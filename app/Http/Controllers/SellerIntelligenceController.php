@@ -40,7 +40,7 @@ class SellerIntelligenceController extends Controller
 
         $competitorSnapshot = DB::table('seller_competitor_listings')
             ->where('user_id', $userId)
-            ->selectRaw('COUNT(*) as listings, COUNT(DISTINCT NULLIF(seller_name, "")) as distinct_sellers, AVG(price) as average_price, MIN(price) as minimum_price, MAX(price) as maximum_price')
+            ->selectRaw('COUNT(*) as listings, COUNT(DISTINCT seller_name) as distinct_sellers, AVG(price) as average_price, MIN(price) as minimum_price, MAX(price) as maximum_price')
             ->first();
 
         $sellerLeaders = DB::table('seller_competitor_listings')
