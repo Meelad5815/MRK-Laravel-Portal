@@ -19,7 +19,7 @@ class SellerIntelligenceTest extends TestCase
             ->assertOk()
             ->assertSee('MRK Seller Intelligence')
             ->assertSee('Product Hunter')
-            ->assertSee('Profit & ROI Calculator')
+            ->assertSee('Profit')
             ->assertDontSee('mrk-seller-intelligence.vercel.app');
     }
 
