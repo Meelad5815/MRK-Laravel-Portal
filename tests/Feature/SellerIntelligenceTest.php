@@ -76,6 +76,50 @@ class SellerIntelligenceTest extends TestCase
           ->assertSessionHas('assistant_answer');
     }
 
+    public function test_admin_can_import_visible_daraz_extension_scan_json(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $scan = [
+            'source' => 'daraz.pk',
+            'capturedAt' => '2026-12-30T01:00:00.000Z',
+            'products' => [[
+                'title' => 'MRK Test Water Bottle',
+                'price' => 1299,
+                'rating' => 4.6,
+                'reviewCount' => 18,
+                'seller' => 'Test Store',
+                'url' => 'https://www.daraz.pk/products/test-water-bottle-i123456.html',
+                'imageUrl' => 'https://static-01.daraz.pk/p/test.jpg',
+                'capturedAt' => '2026-12-30T01:00:00.000Z',
+                'sourcePage' => 'https://www.daraz.pk/catalog/?q=water+bottle',
+            ]],
+        ];
+
+        $file = \\Illuminate\\Http\\UploadedFile::fake()->createWithContent('mrk-scan.json', json_encode($scan));
+
+        $this->actingAs($admin)
+            ->post('/dashboard/seller-intelligence/import-scan', ['scan_file' => $file])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('seller_products', [
+            'user_id' => $admin->id,
+            'title' => 'MRK Test Water Bottle',
+            'source_status' => 'user_input',
+        ]);
+        $this->assertDatabaseHas('seller_product_observations', [
+            'price' => 1299,
+            'rating' => 4.6,
+            'review_count' => 18,
+            'metric_status' => 'user_input',
+        ]);
+        $this->assertDatabaseHas('seller_competitor_listings', [
+            'user_id' => $admin->id,
+            'seller_name' => 'Test Store',
+            'listing_title' => 'MRK Test Water Bottle',
+        ]);
+    }
+
     public function test_non_admin_cannot_access_seller_intelligence_workspace(): void
     {
         $user = User::factory()->create(['is_admin' => false]);
