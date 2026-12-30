@@ -31,7 +31,28 @@ class SellerIntelligenceController extends Controller
             'keywords' => DB::table('seller_keyword_metrics')->where('user_id', $userId)->count(),
             'projects' => DB::table('seller_research_projects')->where('user_id', $userId)->count(),
         ];
-        return view('seller-intelligence', compact('products', 'watchlist', 'competitors', 'keywords', 'projects', 'counts'));
+
+        $marketSnapshot = DB::table('seller_product_observations as o')
+            ->join('seller_products as p', 'p.id', '=', 'o.product_id')
+            ->where('p.user_id', $userId)
+            ->selectRaw('COUNT(o.id) as observations, AVG(o.price) as average_price, MIN(o.price) as minimum_price, MAX(o.price) as maximum_price, AVG(o.rating) as average_rating, AVG(o.review_count) as average_reviews')
+            ->first();
+
+        $competitorSnapshot = DB::table('seller_competitor_listings')
+            ->where('user_id', $userId)
+            ->selectRaw('COUNT(*) as listings, COUNT(DISTINCT NULLIF(seller_name, "")) as distinct_sellers, AVG(price) as average_price, MIN(price) as minimum_price, MAX(price) as maximum_price')
+            ->first();
+
+        $sellerLeaders = DB::table('seller_competitor_listings')
+            ->where('user_id', $userId)
+            ->selectRaw('seller_name, COUNT(*) as listing_count, AVG(price) as average_price, MIN(price) as minimum_price, MAX(price) as maximum_price')
+            ->groupBy('seller_name')
+            ->orderByDesc('listing_count')
+            ->orderBy('seller_name')
+            ->limit(10)
+            ->get();
+
+        return view('seller-intelligence', compact('products', 'watchlist', 'competitors', 'keywords', 'projects', 'counts', 'marketSnapshot', 'competitorSnapshot', 'sellerLeaders'));
     }
 
     public function storeProduct(Request $request)
