@@ -81,7 +81,7 @@ class SellerIntelligenceController extends Controller
                 } else {
                     $productId = DB::table('seller_products')->insertGetId([
                         'user_id' => $token->user_id, 'marketplace_code' => 'daraz_pk',
-                        'external_product_id' => ($url && preg_match('/-i(\\\\d+)(?:-s\\\\d+)?\\\\.html/i', $url, $matches)) ? $matches[1] : null,
+                        'external_product_id' => ($url && preg_match('/-i(\\d+)(?:-s\\d+)?\\.html/i', $url, $matches)) ? $matches[1] : null,
                         'title' => mb_substr($item['title'], 0, 180), 'product_url' => $url,
                         'image_url' => $item['imageUrl'] ?? null, 'currency_code' => 'PKR',
                         'source_status' => 'user_input', 'created_at' => now(), 'updated_at' => now(),
