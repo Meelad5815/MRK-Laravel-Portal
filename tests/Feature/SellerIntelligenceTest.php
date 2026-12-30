@@ -131,7 +131,7 @@ class SellerIntelligenceTest extends TestCase
             'review_count' => 120,
         ])->assertRedirect();
 
-        $productId = (int) \\DB::table('seller_products')
+        $productId = (int) \DB::table('seller_products')
             ->where('user_id', $admin->id)
             ->value('id');
 
@@ -153,7 +153,7 @@ class SellerIntelligenceTest extends TestCase
         ]);
         $this->assertStringContainsString(
             'rule-based screening score',
-            (string) \\DB::table('seller_product_observations')
+            (string) \DB::table('seller_product_observations')
                 ->where('product_id', $productId)
                 ->orderByDesc('id')
                 ->value('methodology')
