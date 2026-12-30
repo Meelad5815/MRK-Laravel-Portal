@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Schema;
@@ -53,6 +54,8 @@ class SellerIntelligenceController extends Controller
             'products.*.price' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'products.*.rating' => ['nullable', 'numeric', 'min:0', 'max:5'],
             'products.*.reviewCount' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            'products.*.soldCount' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'products.*.sellersSeen' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'products.*.seller' => ['nullable', 'string', 'max:120'],
             'products.*.url' => ['nullable', 'url', 'max:2000'],
             'products.*.imageUrl' => ['nullable', 'url', 'max:2000'],
@@ -71,8 +74,11 @@ class SellerIntelligenceController extends Controller
             }
         }
 
+        $sellerNames = array_filter(array_map(fn ($item) => mb_strtolower(trim((string) ($item['seller'] ?? ''))), $payload['products']));
+        $sellersSeen = count(array_unique($sellerNames));
+        $sellersSeen = max($sellersSeen, (int) collect($payload['products'])->max('sellersSeen'));
         $received = 0;
-        DB::transaction(function () use ($payload, $token, &$received) {
+        DB::transaction(function () use ($payload, $token, $sellersSeen, &$received) {
             foreach ($payload['products'] as $position => $item) {
                 $url = $item['url'] ?? null;
                 $product = $url ? DB::table('seller_products')->where('user_id', $token->user_id)->where('product_url', $url)->first() : null;
@@ -87,15 +93,16 @@ class SellerIntelligenceController extends Controller
                         'source_status' => 'user_input', 'created_at' => now(), 'updated_at' => now(),
                     ]);
                 }
-                DB::table('seller_product_observations')->insert([
+                $huntingMetrics = $this->huntingMetrics($productId, $item, $sellersSeen);
+                DB::table('seller_product_observations')->insert(array_merge([
                     'product_id' => $productId, 'observed_at' => now(),
                     'price' => $item['price'] ?? null, 'rating' => $item['rating'] ?? null,
                     'review_count' => $item['reviewCount'] ?? null, 'currency_code' => 'PKR',
-                    'metric_status' => 'user_input',
-                    'methodology' => 'Direct browser extension capture of visible Daraz listing fields; not sales, demand or organic rank data.',
-                    'raw_reference' => json_encode(['source' => 'MRK Daraz Chrome Extension direct sync', 'scan_position' => $position + 1, 'seller' => $item['seller'] ?? null, 'source_page' => $item['sourcePage'] ?? null, 'captured_at' => $item['capturedAt'] ?? null], JSON_UNESCAPED_SLASHES),
+                    'metric_status' => (!empty($huntingMetrics['sales_7d_estimate']) || !empty($huntingMetrics['sales_30d_estimate'])) ? 'estimated' : 'user_input',
+                    'methodology' => 'Visible Daraz fields are browser-captured. Weekly/monthly sales velocity and demand band are estimates derived only from changes in cumulative sold count across dated scans; no third-party sales feed or organic rank is claimed.',
+                    'raw_reference' => json_encode(['source' => 'MRK Daraz Chrome Extension direct sync', 'scan_position' => $position + 1, 'seller' => $item['seller'] ?? null, 'source_page' => $item['sourcePage'] ?? null, 'captured_at' => $item['capturedAt'] ?? null, 'sold_count_basis' => 'visible cumulative sold text; period sales require a prior dated observation'], JSON_UNESCAPED_SLASHES),
                     'created_at' => now(), 'updated_at' => now(),
-                ]);
+                ], $huntingMetrics));
                 DB::table('seller_competitor_listings')->insert([
                     'user_id' => $token->user_id, 'product_id' => $productId, 'marketplace_code' => 'daraz_pk',
                     'seller_name' => $item['seller'] ?? null, 'listing_title' => mb_substr($item['title'], 0, 180),
@@ -109,6 +116,67 @@ class SellerIntelligenceController extends Controller
         return response()->json(['ok' => true, 'received' => $received, 'message' => 'Visible Daraz listing observations synced to your private workspace.']);
     }
 
+
+    /**
+     * Derive sales velocity only from two dated cumulative sold-count observations.
+     * A first scan is a baseline, not a sales estimate.
+     */
+    private function huntingMetrics(int $productId, array $item, int $sellersSeen): array
+    {
+        if (!Schema::hasColumn('seller_product_observations', 'sold_count')) {
+            return [];
+        }
+
+        $soldCount = isset($item['soldCount']) ? (int) $item['soldCount'] : null;
+        $sales7d = $soldCount !== null ? $this->estimatePeriodSales($productId, $soldCount, 7, 6, 10) : null;
+        $sales30d = $soldCount !== null ? $this->estimatePeriodSales($productId, $soldCount, 30, 27, 34) : null;
+        $weeklyVelocity = $sales7d ?? ($sales30d !== null ? ($sales30d / 30) * 7 : null);
+        $score = null;
+        $band = null;
+
+        if ($weeklyVelocity !== null) {
+            $score = $weeklyVelocity <= 2 ? 1 : ($weeklyVelocity <= 5 ? 2 : ($weeklyVelocity <= 15 ? 3 : ($weeklyVelocity <= 50 ? 4 : 5)));
+            $band = [1 => 'Low', 2 => 'Below average', 3 => 'Average', 4 => 'High', 5 => 'Very high'][$score];
+        }
+
+        return [
+            'sold_count' => $soldCount,
+            'sellers_seen' => $sellersSeen > 0 ? $sellersSeen : (isset($item['sellersSeen']) ? (int) $item['sellersSeen'] : null),
+            'sales_7d_estimate' => $sales7d,
+            'sales_30d_estimate' => $sales30d,
+            'demand_score' => $score,
+            'demand_band' => $band,
+        ];
+    }
+
+    private function estimatePeriodSales(int $productId, int $currentSoldCount, int $periodDays, int $minimumDays, int $maximumDays): ?int
+    {
+        $baseline = DB::table('seller_product_observations')
+            ->where('product_id', $productId)
+            ->whereNotNull('sold_count')
+            ->where('observed_at', '<=', now()->subDays($periodDays))
+            ->orderByDesc('observed_at')
+            ->orderByDesc('id')
+            ->first(['sold_count', 'observed_at']);
+
+        if (!$baseline) {
+            return null;
+        }
+
+        $baselineAt = Carbon::parse($baseline->observed_at);
+        $elapsedDays = $baselineAt->diffInHours(now()) / 24;
+        if ($elapsedDays < $minimumDays || $elapsedDays > $maximumDays) {
+            return null;
+        }
+
+        $delta = $currentSoldCount - (int) $baseline->sold_count;
+        if ($delta < 0) {
+            return null;
+        }
+
+        return (int) round(($delta / $elapsedDays) * $periodDays);
+    }
+
     public function index(Request $request)
     {
         if (!Schema::hasTable('seller_products')) {
@@ -116,7 +184,20 @@ class SellerIntelligenceController extends Controller
         }
 
         $userId = $request->user()->id;
-        $products = DB::table('seller_products')->where('user_id', $userId)->latest()->limit(100)->get();
+        $hasHuntingMetrics = Schema::hasColumn('seller_product_observations', 'sold_count');
+        if ($hasHuntingMetrics) {
+            $latestObservationIds = DB::table('seller_product_observations')
+                ->selectRaw('product_id, MAX(id) as latest_observation_id')
+                ->groupBy('product_id');
+            $products = DB::table('seller_products as p')
+                ->leftJoinSub($latestObservationIds, 'latest', 'latest.product_id', '=', 'p.id')
+                ->leftJoin('seller_product_observations as o', 'o.id', '=', 'latest.latest_observation_id')
+                ->where('p.user_id', $userId)
+                ->select('p.*', 'o.price as latest_price', 'o.sold_count as latest_sold_count', 'o.sellers_seen as latest_sellers_seen', 'o.sales_7d_estimate as latest_sales_7d', 'o.sales_30d_estimate as latest_sales_30d', 'o.demand_score as latest_demand_score', 'o.demand_band as latest_demand_band')
+                ->latest('p.created_at')->limit(100)->get();
+        } else {
+            $products = DB::table('seller_products')->where('user_id', $userId)->latest()->limit(100)->get();
+        }
         $watchlist = DB::table('seller_watchlist_items as w')->join('seller_products as p', 'p.id', '=', 'w.product_id')
             ->where('w.user_id', $userId)->select('w.id as watch_id', 'w.note', 'p.*')->latest('w.created_at')->limit(100)->get();
         $competitors = DB::table('seller_competitor_listings')->where('user_id', $userId)->latest('observed_at')->limit(100)->get();
@@ -150,7 +231,7 @@ class SellerIntelligenceController extends Controller
             ->limit(10)
             ->get();
 
-        return view('seller-intelligence', compact('products', 'watchlist', 'competitors', 'keywords', 'projects', 'counts', 'marketSnapshot', 'competitorSnapshot', 'sellerLeaders'));
+        return view('seller-intelligence', compact('products', 'watchlist', 'competitors', 'keywords', 'projects', 'counts', 'marketSnapshot', 'competitorSnapshot', 'sellerLeaders', 'hasHuntingMetrics'));
     }
 
     public function storeProduct(Request $request)
@@ -310,6 +391,8 @@ class SellerIntelligenceController extends Controller
             'products.*.price' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'products.*.rating' => ['nullable', 'numeric', 'min:0', 'max:5'],
             'products.*.reviewCount' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            'products.*.soldCount' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'products.*.sellersSeen' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'products.*.seller' => ['nullable', 'string', 'max:120'],
             'products.*.url' => ['nullable', 'url', 'max:2000'],
             'products.*.imageUrl' => ['nullable', 'url', 'max:2000'],
@@ -330,8 +413,11 @@ class SellerIntelligenceController extends Controller
         }
 
         $userId = $request->user()->id;
+        $sellerNames = array_filter(array_map(fn ($item) => mb_strtolower(trim((string) ($item['seller'] ?? ''))), $data['products']));
+        $sellersSeen = count(array_unique($sellerNames));
+        $sellersSeen = max($sellersSeen, (int) collect($data['products'])->max('sellersSeen'));
         $imported = 0;
-        DB::transaction(function () use ($data, $userId, &$imported) {
+        DB::transaction(function () use ($data, $userId, $sellersSeen, &$imported) {
             foreach ($data['products'] as $position => $item) {
                 $url = $item['url'] ?? null;
                 $existing = $url
@@ -360,19 +446,20 @@ class SellerIntelligenceController extends Controller
                     'source_page' => $item['sourcePage'] ?? null,
                     'captured_at' => $item['capturedAt'] ?? null,
                 ];
-                DB::table('seller_product_observations')->insert([
+                $huntingMetrics = $this->huntingMetrics($productId, $item, $sellersSeen);
+                DB::table('seller_product_observations')->insert(array_merge([
                     'product_id' => $productId,
                     'observed_at' => now(),
                     'price' => $item['price'] ?? null,
                     'rating' => $item['rating'] ?? null,
                     'review_count' => $item['reviewCount'] ?? null,
                     'currency_code' => 'PKR',
-                    'metric_status' => 'user_input',
-                    'methodology' => 'Visible listing fields captured by the user in their browser. Scan order is not an organic rank measurement; sales and demand are not inferred.',
+                    'metric_status' => (!empty($huntingMetrics['sales_7d_estimate']) || !empty($huntingMetrics['sales_30d_estimate'])) ? 'estimated' : 'user_input',
+                    'methodology' => 'Visible Daraz fields are browser-captured. Weekly/monthly sales velocity and demand band are estimates derived only from changes in cumulative sold count across dated scans; scan order is not organic rank.',
                     'raw_reference' => json_encode($reference, JSON_UNESCAPED_SLASHES),
                     'created_at' => now(),
                     'updated_at' => now(),
-                ]);
+                ], $huntingMetrics));
 
                 DB::table('seller_competitor_listings')->insert([
                     'user_id' => $userId,

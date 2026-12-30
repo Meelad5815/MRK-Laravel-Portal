@@ -36,6 +36,8 @@ class SellerIntelligenceExtensionSyncTest extends TestCase
                 'price' => 1299,
                 'rating' => 4.5,
                 'reviewCount' => 12,
+                'soldCount' => 125,
+                'sellersSeen' => 2,
                 'seller' => 'Test Store',
                 'url' => 'https://www.daraz.pk/products/test-i123456.html',
                 'sourcePage' => 'https://www.daraz.pk/catalog/?q=test',
@@ -51,6 +53,8 @@ class SellerIntelligenceExtensionSyncTest extends TestCase
             'product_id' => $product->id,
             'metric_status' => 'user_input',
             'price' => 1299,
+            'sold_count' => 125,
+            'sellers_seen' => 2,
         ]);
         $this->assertDatabaseHas('seller_competitor_listings', [
             'user_id' => $owner->id,
@@ -58,6 +62,61 @@ class SellerIntelligenceExtensionSyncTest extends TestCase
             'listing_title' => 'Daraz Test Product',
         ]);
         $this->assertDatabaseMissing('seller_products', ['user_id' => $other->id]);
+    }
+
+
+    public function test_repeat_scans_derive_weekly_sales_and_demand_from_cumulative_sold_count(): void
+    {
+        $owner = User::factory()->create(['is_admin' => true]);
+        $plainToken = bin2hex(random_bytes(32));
+        DB::table('seller_extension_tokens')->insert([
+            'user_id' => $owner->id,
+            'token_hash' => hash('sha256', $plainToken),
+            'label' => 'Test extension',
+            'expires_at' => now()->addYear(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $productId = DB::table('seller_products')->insertGetId([
+            'user_id' => $owner->id,
+            'marketplace_code' => 'daraz_pk',
+            'title' => 'Tracked cricket bat',
+            'product_url' => 'https://www.daraz.pk/products/tracked-i777777.html',
+            'currency_code' => 'PKR',
+            'source_status' => 'user_input',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('seller_product_observations')->insert([
+            'product_id' => $productId,
+            'observed_at' => now()->subDays(7)->subMinutes(2),
+            'sold_count' => 100,
+            'currency_code' => 'PKR',
+            'metric_status' => 'user_input',
+            'created_at' => now()->subDays(7)->subMinutes(2),
+            'updated_at' => now()->subDays(7)->subMinutes(2),
+        ]);
+
+        $this->postJson('/api/seller-intelligence/extension-sync', [
+            'products' => [[
+                'title' => 'Tracked cricket bat',
+                'price' => 2200,
+                'soldCount' => 121,
+                'sellersSeen' => 4,
+                'seller' => 'Sports Store',
+                'url' => 'https://www.daraz.pk/products/tracked-i777777.html',
+                'sourcePage' => 'https://www.daraz.pk/catalog/?q=cricket+bat',
+            ]],
+        ], ['Authorization' => 'Bearer '.$plainToken])->assertOk();
+
+        $latest = DB::table('seller_product_observations')->where('product_id', $productId)->orderByDesc('id')->first();
+        $this->assertSame(121, (int) $latest->sold_count);
+        $this->assertSame(4, (int) $latest->sellers_seen);
+        $this->assertSame(21, (int) $latest->sales_7d_estimate);
+        $this->assertSame(4.0, (float) $latest->demand_score);
+        $this->assertSame('High', $latest->demand_band);
+        $this->assertSame('estimated', $latest->metric_status);
     }
 
     public function test_extension_sync_rejects_missing_revoked_and_non_daraz_tokens_or_urls(): void
