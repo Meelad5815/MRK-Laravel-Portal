@@ -1,0 +1,129 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Response;
+use Illuminate\Validation\Rule;
+
+class SellerIntelligenceController extends Controller
+{
+    public function index(Request $request)
+    {
+        $userId = $request->user()->id;
+        $products = DB::table('seller_products')->where('user_id', $userId)->latest()->limit(100)->get();
+        $watchlist = DB::table('seller_watchlist_items as w')->join('seller_products as p', 'p.id', '=', 'w.product_id')
+            ->where('w.user_id', $userId)->select('w.id as watch_id', 'w.note', 'p.*')->latest('w.created_at')->limit(100)->get();
+        $competitors = DB::table('seller_competitor_listings')->where('user_id', $userId)->latest('observed_at')->limit(100)->get();
+        $keywords = DB::table('seller_keyword_metrics')->where('user_id', $userId)->latest('observed_at')->limit(100)->get();
+        $counts = [
+            'products' => DB::table('seller_products')->where('user_id', $userId)->count(),
+            'watchlist' => DB::table('seller_watchlist_items')->where('user_id', $userId)->count(),
+            'competitors' => DB::table('seller_competitor_listings')->where('user_id', $userId)->count(),
+            'keywords' => DB::table('seller_keyword_metrics')->where('user_id', $userId)->count(),
+        ];
+        return view('seller-intelligence', compact('products', 'watchlist', 'competitors', 'keywords', 'counts'));
+    }
+
+    public function storeProduct(Request $request)
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:180'],
+            'category' => ['nullable', 'string', 'max:120'],
+            'brand' => ['nullable', 'string', 'max:120'],
+            'product_url' => ['nullable', 'url', 'max:2000'],
+            'price' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'rating' => ['nullable', 'numeric', 'min:0', 'max:5'],
+            'review_count' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            'competition_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
+        ]);
+        $id = DB::table('seller_products')->insertGetId([
+            'user_id' => $request->user()->id, 'marketplace_code' => 'daraz_pk',
+            'title' => $data['title'], 'category' => $data['category'] ?? null,
+            'brand' => $data['brand'] ?? null, 'product_url' => $data['product_url'] ?? null,
+            'currency_code' => 'PKR', 'source_status' => 'user_input',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        if (collect(['price', 'rating', 'review_count', 'competition_score'])->contains(fn ($key) => isset($data[$key]))) {
+            DB::table('seller_product_observations')->insert([
+                'product_id' => $id, 'price' => $data['price'] ?? null,
+                'rating' => $data['rating'] ?? null, 'review_count' => $data['review_count'] ?? null,
+                'competition_score' => $data['competition_score'] ?? null,
+                'currency_code' => 'PKR', 'metric_status' => 'user_input',
+                'methodology' => 'Values manually entered by the account owner; not verified marketplace metrics.',
+                'observed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        return back()->with('success', 'Product saved to your private research database.');
+    }
+
+    public function deleteProduct(Request $request, int $product)
+    {
+        DB::table('seller_products')->where('id', $product)->where('user_id', $request->user()->id)->delete();
+        return back()->with('success', 'Product removed from your research database.');
+    }
+
+    public function addWatchlist(Request $request)
+    {
+        $data = $request->validate(['product_id' => ['required', 'integer', Rule::exists('seller_products', 'id')->where('user_id', $request->user()->id)], 'note' => ['nullable', 'string', 'max:1000']]);
+        DB::table('seller_watchlist_items')->updateOrInsert(
+            ['user_id' => $request->user()->id, 'product_id' => $data['product_id']],
+            ['note' => $data['note'] ?? null, 'created_at' => now(), 'updated_at' => now()]
+        );
+        return back()->with('success', 'Product added to your watchlist.');
+    }
+
+    public function removeWatchlist(Request $request, int $watch)
+    {
+        DB::table('seller_watchlist_items')->where('id', $watch)->where('user_id', $request->user()->id)->delete();
+        return back()->with('success', 'Watchlist item removed.');
+    }
+
+    public function storeCompetitor(Request $request)
+    {
+        $data = $request->validate([
+            'listing_title' => ['required', 'string', 'max:180'], 'seller_name' => ['nullable', 'string', 'max:120'],
+            'listing_url' => ['nullable', 'url', 'max:2000'], 'price' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'product_id' => ['nullable', 'integer', Rule::exists('seller_products', 'id')->where('user_id', $request->user()->id)],
+        ]);
+        DB::table('seller_competitor_listings')->insert([
+            'user_id' => $request->user()->id, 'product_id' => $data['product_id'] ?? null,
+            'marketplace_code' => 'daraz_pk', 'seller_name' => $data['seller_name'] ?? null,
+            'listing_title' => $data['listing_title'], 'listing_url' => $data['listing_url'] ?? null,
+            'price' => $data['price'] ?? null, 'currency_code' => 'PKR',
+            'metric_status' => 'user_input', 'observed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        return back()->with('success', 'Competitor observation saved with manual-data provenance.');
+    }
+
+    public function storeKeyword(Request $request)
+    {
+        $data = $request->validate([
+            'keyword' => ['required', 'string', 'max:180'],
+            'search_volume' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'competition_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'methodology' => ['nullable', 'string', 'max:2000'],
+        ]);
+        DB::table('seller_keyword_metrics')->insert([
+            'user_id' => $request->user()->id, 'marketplace_code' => 'daraz_pk',
+            'keyword' => $data['keyword'], 'search_volume' => $data['search_volume'] ?? null,
+            'competition_score' => $data['competition_score'] ?? null, 'currency_code' => 'PKR',
+            'metric_status' => 'user_input', 'methodology' => $data['methodology'] ?? 'Manually entered by user; not a verified search-volume feed.',
+            'observed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        return back()->with('success', 'Keyword saved. Metrics are labelled as user-entered.');
+    }
+
+    public function export(Request $request)
+    {
+        $rows = DB::table('seller_products')->where('user_id', $request->user()->id)->orderBy('id')->get(['title','category','brand','product_url','currency_code','source_status','created_at']);
+        $callback = function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['title','category','brand','product_url','currency_code','source_status','created_at']);
+            foreach ($rows as $row) fputcsv($out, (array) $row);
+            fclose($out);
+        };
+        return Response::streamDownload($callback, 'mrk-seller-products.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+}
