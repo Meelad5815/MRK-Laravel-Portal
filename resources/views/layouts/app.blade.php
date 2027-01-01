@@ -28,7 +28,9 @@
 <meta property="og:description" content="@yield('description','MRK Digital — professional websites, web applications, automation and digital services.')">
 <meta property="og:url" content="{{ url()->current() }}">
 <meta name="twitter:card" content="summary">
+@if (file_exists(public_path('build/manifest.json')))
 @vite(['resources/css/app.css','resources/js/app.js'])
+@endif
 <script type="application/ld+json">{!! json_encode(['@context'=>'https://schema.org','@type'=>'ProfessionalService','name'=>'MRK Digital','description'=>'Professional websites, web applications, automation and digital services.','url'=>url('/')], JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) !!}</script>
 <script type="application/ld+json">{!! json_encode(['@context'=>'https://schema.org','@type'=>'WebSite','name'=>'MRK Digital','url'=>url('/')], JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) !!}</script>
 <style>
